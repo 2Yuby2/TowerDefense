@@ -48,18 +48,30 @@ public static class TowerDefenseSetup
             e.maxHp = 5; e.speed = 3f; e.goldReward = 3; e.damageToBase = 1;
         });
 
-        Tower basicTower = SavePrefab<Tower>("Tower_Basic", square, new Color(0.25f, 0.5f, 1f), 0.7f, 5, t =>
-        {
-            t.towerName = "기본 타워"; t.cost = 50; t.range = 2.5f; t.fireRate = 1.5f; t.damage = 3;
-            t.projectilePrefab = projectile;
-        });
-        Tower sniperTower = SavePrefab<Tower>("Tower_Sniper", square, new Color(0.6f, 0.3f, 0.9f), 0.7f, 5, t =>
-        {
-            t.towerName = "저격 타워"; t.cost = 80; t.range = 5f; t.fireRate = 0.5f; t.damage = 10;
-            t.projectilePrefab = projectile;
-        });
+        // 예전 버전의 타워 프리팹 정리
+        AssetDatabase.DeleteAsset(PrefabDir + "/Tower_Basic.prefab");
+        AssetDatabase.DeleteAsset(PrefabDir + "/Tower_Sniper.prefab");
 
-        BuildSpot spotPrefab = SavePrefab<BuildSpot>("BuildSpot", square, new Color(1f, 1f, 1f, 0.25f), 0.9f, 0, null);
+        // 유닛 (뽑기로 나오는 타워들)
+        Tower basic = SaveUnit("Unit_Basic", "기본 타워", new Color(0.3f, 0.4f, 0.9f), 2.5f, 1.5f, 3f, square, projectile);
+        Tower rapid = SaveUnit("Unit_Rapid", "연사 타워", new Color(0.3f, 0.75f, 0.35f), 2f, 4f, 1f, square, projectile);
+        Tower sniper = SaveUnit("Unit_Sniper", "저격 타워", new Color(0.6f, 0.3f, 0.9f), 5f, 0.6f, 12f, square, projectile);
+        Tower cannon = SaveUnit("Unit_Cannon", "대포 타워", new Color(0.85f, 0.35f, 0.3f), 2.5f, 0.8f, 15f, square, projectile);
+        Tower legend = SaveUnit("Unit_Legend", "전설 타워", new Color(1f, 0.55f, 0.8f), 3.5f, 3f, 10f, square, projectile);
+
+        // 등급과 확률
+        UnitDatabase db = ScriptableObject.CreateInstance<UnitDatabase>();
+        db.grades = new List<UnitGrade>
+        {
+            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 70, sellPrice = 15, units = new List<Tower> { basic, rapid } },
+            new UnitGrade { gradeName = "희귀", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, units = new List<Tower> { sniper, cannon } },
+            new UnitGrade { gradeName = "전설", color = new Color(1f, 0.8f, 0.1f), weight = 5, sellPrice = 100, units = new List<Tower> { legend } },
+        };
+        string dbPath = DataDir + "/UnitDatabase.asset";
+        AssetDatabase.DeleteAsset(dbPath);
+        AssetDatabase.CreateAsset(db, dbPath);
+
+        BuildSpot spotPrefab = SavePrefab<BuildSpot>("BuildSpot", square, new Color(1f, 1f, 1f, 0.12f), 0.9f, 0, null);
 
         // ── 3. 스테이지 데이터 (웨이브 3개 샘플) ──
         StageData stage = ScriptableObject.CreateInstance<StageData>();
@@ -89,9 +101,8 @@ public static class TowerDefenseSetup
         // 씬을 열면 메모리의 에셋 참조가 끊길 수 있어서 파일에서 다시 불러온다
         square = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteDir + "/Square.png");
         spotPrefab = LoadPrefab<BuildSpot>("BuildSpot");
-        basicTower = LoadPrefab<Tower>("Tower_Basic");
-        sniperTower = LoadPrefab<Tower>("Tower_Sniper");
         stage = AssetDatabase.LoadAssetAtPath<StageData>(stagePath);
+        db = AssetDatabase.LoadAssetAtPath<UnitDatabase>(dbPath);
 
         // 적이 다니는 길 (경유지 P0 → P7)
         Vector3[] points =
@@ -137,20 +148,16 @@ public static class TowerDefenseSetup
         baseSr.color = new Color(0.2f, 0.8f, 0.3f);
         baseSr.sortingOrder = -5;
 
-        // 타워 건설 자리
-        Vector3[] spots =
-        {
-            new Vector3(-7f, 1.5f), new Vector3(-3.5f, 1f), new Vector3(-2.5f, -3.5f), new Vector3(-1.5f, 0f),
-            new Vector3(1.5f, 0.5f), new Vector3(2.5f, 3.5f), new Vector3(3.5f, -1f), new Vector3(6.5f, -1f),
-        };
-        GameObject spotsParent = new GameObject("BuildSpots");
-        spotsParent.transform.SetParent(map.transform);
-        for (int i = 0; i < spots.Length; i++)
-        {
-            var s = (GameObject)PrefabUtility.InstantiatePrefab(spotPrefab.gameObject, spotsParent.transform);
-            s.name = "BuildSpot" + i;
-            s.transform.position = spots[i];
-        }
+        // 유닛 배치 격자 (게임 시작 때 길이 아닌 칸마다 자리가 자동으로 생김)
+        PlacementGrid grid = new GameObject("PlacementGrid").AddComponent<PlacementGrid>();
+        grid.transform.SetParent(map.transform);
+        grid.path = path;
+        grid.spotPrefab = spotPrefab;
+        grid.min = new Vector2Int(-9, -4);
+        grid.max = new Vector2Int(9, 4);
+
+        // 위아래 UI 바에 칸이 가려지지 않게 카메라를 조금 멀리
+        Camera.main.orthographicSize = 5.6f;
 
         // 게임 시스템 오브젝트
         GameObject systems = new GameObject("GameSystems");
@@ -158,8 +165,10 @@ public static class TowerDefenseSetup
         gm.stage = stage;
         var spawner = systems.AddComponent<WaveSpawner>();
         spawner.path = path;
-        var builder = systems.AddComponent<TowerBuilder>();
-        builder.towerPrefabs = new[] { basicTower, sniperTower };
+        var summoner = systems.AddComponent<UnitSummoner>();
+        summoner.database = db;
+        summoner.drawCost = 30;
+        summoner.drawCostIncrease = 0;
         systems.AddComponent<GameHUD>();
 
         EditorSceneManager.SaveScene(scene);
@@ -198,6 +207,26 @@ public static class TowerDefenseSetup
         importer.spritePixelsPerUnit = 64;   // 64픽셀 = 1칸
         importer.SaveAndReimport();
         return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
+    // 유닛 프리팹: 본체(색 사각형) + 등급 테두리(자식, 본체 뒤에 조금 크게)
+    static Tower SaveUnit(string fileName, string displayName, Color color, float range, float fireRate, float damage,
+        Sprite square, Projectile projectile)
+    {
+        return SavePrefab<Tower>(fileName, square, color, 0.7f, 5, t =>
+        {
+            t.towerName = displayName; t.range = range; t.fireRate = fireRate; t.damage = damage;
+            t.projectilePrefab = projectile;
+
+            var frame = new GameObject("GradeFrame");
+            frame.transform.SetParent(t.transform, false);
+            frame.transform.localScale = new Vector3(1.3f, 1.3f, 1);
+            var sr = frame.AddComponent<SpriteRenderer>();
+            sr.sprite = square;
+            sr.color = Color.gray;
+            sr.sortingOrder = 4;
+            t.gradeFrame = sr;
+        });
     }
 
     static T LoadPrefab<T>(string name) where T : Component

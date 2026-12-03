@@ -84,7 +84,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: 21300000, guid: f0c54259afb52f242afefbb492545308, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.25}
+  m_Color: {r: 1, g: 1, b: 1, a: 0.12}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -151,4 +151,4 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b6749bd293489b04cbf86485ead0e6f7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::BuildSpot
+  m_EditorClassIdentifier: TowerDefense::BuildSpot

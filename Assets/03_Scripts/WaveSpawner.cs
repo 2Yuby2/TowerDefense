@@ -2,15 +2,18 @@ using System.Collections;
 using UnityEngine;
 
 // StageData에 적힌 웨이브대로 적을 내보낸다.
-// "다음 웨이브" 버튼을 누르면 한 웨이브씩 시작한다.
+// 게임 시작 때와 웨이브를 막을 때마다 카운트다운 후 다음 웨이브가 자동으로 시작된다.
 public class WaveSpawner : MonoBehaviour
 {
     public static WaveSpawner Instance { get; private set; }
 
     public EnemyPath path;
+    public float timeBetweenWaves = 5f;   // 다음 웨이브까지 기다리는 시간(초)
 
     public int CurrentWave { get; private set; }   // 지금까지 시작한 웨이브 수 (0 = 아직 시작 안 함)
     public bool IsWaveRunning { get; private set; }
+    public bool IsCountingDown { get; private set; }
+    public float Countdown { get; private set; }   // 다음 웨이브까지 남은 시간
     public int TotalWaves => GameManager.Instance.stage.waves.Count;
 
     public bool CanStartNextWave =>
@@ -23,9 +26,31 @@ public class WaveSpawner : MonoBehaviour
         Instance = this;
     }
 
+    void Start()
+    {
+        BeginCountdown();
+    }
+
+    void Update()
+    {
+        if (!IsCountingDown || GameManager.Instance.IsOver) return;
+
+        Countdown -= Time.deltaTime;
+        if (Countdown <= 0f) StartNextWave();
+    }
+
+    void BeginCountdown()
+    {
+        if (!CanStartNextWave) return;
+        IsCountingDown = true;
+        Countdown = timeBetweenWaves;
+    }
+
+    // 카운트다운이 끝나면 자동으로 불리고, "바로 시작" 버튼으로도 부를 수 있다
     public void StartNextWave()
     {
         if (!CanStartNextWave) return;
+        IsCountingDown = false;
         Wave wave = GameManager.Instance.stage.waves[CurrentWave];
         CurrentWave++;
         GameManager.Instance.SetPlaying();
@@ -54,6 +79,7 @@ public class WaveSpawner : MonoBehaviour
 
         GameManager.Instance.AddGold(wave.clearBonusGold);
         if (CurrentWave >= TotalWaves) GameManager.Instance.Win();
+        else BeginCountdown();
     }
 
     void Spawn(Enemy prefab)

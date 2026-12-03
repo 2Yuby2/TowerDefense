@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: cb89de078f6a90741b78b9783d831702, type: 3}
   m_Name: Stage1
-  m_EditorClassIdentifier: Assembly-CSharp::StageData
+  m_EditorClassIdentifier: TowerDefense::StageData
   stageName: "\uC2A4\uD14C\uC774\uC9C0 1"
   startGold: 120
   startLives: 10

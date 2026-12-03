@@ -104,7 +104,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 535270bd2347dea4081009bd93bd88c5, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Enemy
+  m_EditorClassIdentifier: TowerDefense::Enemy
   maxHp: 5
   speed: 3
   goldReward: 3

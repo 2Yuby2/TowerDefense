@@ -104,5 +104,5 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 190abadb13e0ea241bd6df0b6ea43770, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Projectile
+  m_EditorClassIdentifier: TowerDefense::Projectile
   speed: 8

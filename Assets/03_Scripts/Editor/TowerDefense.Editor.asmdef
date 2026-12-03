@@ -1,0 +1,7 @@
+{
+    "name": "TowerDefense.Editor",
+    "rootNamespace": "",
+    "references": ["TowerDefense"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false
+}
