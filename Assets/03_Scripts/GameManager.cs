@@ -9,11 +9,22 @@ public class GameManager : MonoBehaviour
     public static GameManager Instance { get; private set; }
 
     public StageData stage;
+    public float fastSpeed = 1.5f;   // 배속 버튼을 눌렀을 때 게임 속도
 
     public int Gold { get; private set; }
     public int Lives { get; private set; }
     public GameState State { get; private set; } = GameState.Ready;
     public bool IsOver => State == GameState.Win || State == GameState.Lose;
+    public bool IsFast { get; private set; }
+    public float GameSpeed => IsFast ? fastSpeed : 1f;
+
+    // 1배 ↔ 배속 전환
+    public void ToggleSpeed()
+    {
+        if (State == GameState.Lose) return;   // 패배로 멈춘 게임은 다시 움직이지 않게
+        IsFast = !IsFast;
+        Time.timeScale = GameSpeed;
+    }
 
     void Awake()
     {

@@ -212,6 +212,35 @@ public class GameplayTests
     }
 
     [UnityTest]
+    public IEnumerator Speed_Toggle_Between1xAnd15x()
+    {
+        Assert.AreEqual(1f, Time.timeScale);
+        gm.ToggleSpeed();
+        Assert.AreEqual(1.5f, Time.timeScale);
+        gm.ToggleSpeed();
+        Assert.AreEqual(1f, Time.timeScale);
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator HealthBar_HiddenAtFullHp_ShownAndShrinksWhenHit()
+    {
+        spawner.StartNextWave();
+        yield return null;
+        Enemy enemy = Enemy.All[0];
+        var bar = enemy.GetComponentInChildren<EnemyHealthBar>();
+        yield return null;
+        Assert.IsFalse(bar.IsVisible);
+
+        enemy.TakeDamage(enemy.maxHp / 2f);
+        yield return null;
+        Assert.IsTrue(bar.IsVisible);
+        Assert.AreEqual(bar.width / 2f, bar.fill.transform.localScale.x, 0.001f);
+        // 적 크기와 상관없이 체력바의 실제 화면 길이가 width와 같은지
+        Assert.AreEqual(bar.width / 2f, bar.fill.transform.lossyScale.x, 0.001f);
+    }
+
+    [UnityTest]
     public IEnumerator FullGame_StrongUnits_Win()
     {
         int top = summoner.database.GradeCount - 1;

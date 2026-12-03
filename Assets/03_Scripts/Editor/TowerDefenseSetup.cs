@@ -42,10 +42,12 @@ public static class TowerDefenseSetup
         Enemy enemy = SavePrefab<Enemy>("Enemy_Basic", circle, new Color(0.9f, 0.25f, 0.25f), 0.5f, 10, e =>
         {
             e.maxHp = 10; e.speed = 1.5f; e.goldReward = 5; e.damageToBase = 1;
+            AddHealthBar(e, square);
         });
         Enemy fastEnemy = SavePrefab<Enemy>("Enemy_Fast", circle, new Color(1f, 0.6f, 0.1f), 0.35f, 10, e =>
         {
             e.maxHp = 5; e.speed = 3f; e.goldReward = 3; e.damageToBase = 1;
+            AddHealthBar(e, square);
         });
 
         // 예전 버전의 타워 프리팹 정리
@@ -227,6 +229,27 @@ public static class TowerDefenseSetup
             sr.sortingOrder = 4;
             t.gradeFrame = sr;
         });
+    }
+
+    // 적 머리 위 체력바: HealthBar(빈 오브젝트) 아래에 배경 + 채움 막대
+    static void AddHealthBar(Enemy enemy, Sprite square)
+    {
+        var bar = new GameObject("HealthBar").AddComponent<EnemyHealthBar>();
+        bar.transform.SetParent(enemy.transform, false);
+
+        bar.background = MakeBarPart("Background", bar.transform, square, new Color(0.1f, 0.1f, 0.1f, 0.8f), 20);
+        bar.fill = MakeBarPart("Fill", bar.transform, square, bar.fullColor, 21);
+    }
+
+    static SpriteRenderer MakeBarPart(string name, Transform parent, Sprite sprite, Color color, int order)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var sr = go.AddComponent<SpriteRenderer>();
+        sr.sprite = sprite;
+        sr.color = color;
+        sr.sortingOrder = order;
+        return sr;
     }
 
     static T LoadPrefab<T>(string name) where T : Component

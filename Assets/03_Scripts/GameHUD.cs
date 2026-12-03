@@ -72,6 +72,11 @@ public class GameHUD : MonoBehaviour
         GUI.Label(new Rect(15, 12, 900, 30),
             $"{gm.stage.stageName}    골드: {gm.Gold}    목숨: {gm.Lives}    웨이브: {spawner.CurrentWave} / {spawner.TotalWaves}");
 
+        GUI.enabled = gm.State != GameState.Lose;
+        if (GUI.Button(new Rect(Screen.width - 380, 8, 110, 34), gm.IsFast ? $"배속 x{gm.fastSpeed}" : "배속 x1"))
+            gm.ToggleSpeed();
+        GUI.enabled = true;
+
         Rect right = new Rect(Screen.width - 260, 8, 250, 34);
         if (spawner.IsCountingDown && !gm.IsOver)
         {
