@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb89de078f6a90741b78b9783d831702, type: 3}
+  m_Name: Stage1
+  m_EditorClassIdentifier: Assembly-CSharp::StageData
+  stageName: "\uC2A4\uD14C\uC774\uC9C0 1"
+  startGold: 120
+  startLives: 10
+  waves:
+  - groups:
+    - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
+      count: 6
+      interval: 1.2
+      delayBefore: 0
+    clearBonusGold: 20
+  - groups:
+    - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
+      count: 8
+      interval: 1
+      delayBefore: 0
+    - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
+      count: 5
+      interval: 0.6
+      delayBefore: 2
+    clearBonusGold: 30
+  - groups:
+    - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
+      count: 10
+      interval: 0.5
+      delayBefore: 0
+    - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
+      count: 12
+      interval: 0.7
+      delayBefore: 1
+    clearBonusGold: 50
