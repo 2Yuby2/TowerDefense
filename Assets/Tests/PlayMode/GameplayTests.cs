@@ -33,7 +33,8 @@ public class GameplayTests
     }
 
     // 테스트가 승리/패배하면 기록이 저장되므로, 끝나면 테스트 전 기록으로 되돌린다
-    static readonly string[] RecordScenes = { "Stage1", "Stage2", "Endless" };
+    static readonly string[] RecordScenes =
+        { "Stage1", "Stage2", "Stage3", "Stage4", "Stage5", "Stage6", "Stage7", "Stage8", "Stage9", "Stage10", "Endless" };
     readonly Dictionary<string, (bool cleared, int best)> savedRecords = new Dictionary<string, (bool, int)>();
 
     [OneTimeSetUp]
@@ -413,12 +414,26 @@ public class GameplayTests
         Assert.AreEqual(100f, sum, 0.01f);
     }
 
+    static bool WaveHasBoss(Wave w) => w.groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss);
+
+    // 10개 스테이지가 다 열리고, 칸이 충분하고, 보스는 보스 스테이지(10, 20…)에서만 나온다
     [UnityTest]
-    public IEnumerator Stage_HasBossInLastWave()
+    public IEnumerator AllStages_Load_AndBossesOnlyInBossStages()
     {
-        yield return null;
-        Wave last = gm.stage.waves[gm.stage.waves.Count - 1];
-        Assert.IsTrue(last.groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss));
+        Assert.GreaterOrEqual(GameManager.TotalStages, 10);
+        for (int n = 1; n <= 10; n++)
+        {
+            SceneManager.LoadScene("Stage" + n);
+            yield return null;
+            yield return null;
+            GameManager g = GameManager.Instance;
+            Assert.AreEqual(n, g.StageNumber);
+            Assert.Greater(BuildSpot.All.Count, 30, $"스테이지 {n} 칸이 너무 적어요");
+            bool bossStage = n % 10 == 0;
+            Assert.AreEqual(bossStage, g.stage.isBossStage, $"스테이지 {n}");
+            Assert.AreEqual(bossStage, g.stage.waves.Exists(WaveHasBoss), $"스테이지 {n} 보스 여부");
+            Assert.AreEqual(n < 10, g.HasNextStage, $"스테이지 {n} 다음 스테이지");
+        }
     }
 
     [UnityTest]
@@ -557,21 +572,41 @@ public class GameplayTests
     // ── 타이틀 / 스테이지 선택 ──
 
     [UnityTest]
-    public IEnumerator Title_StartGame_BeginsFromStage1()
+    public IEnumerator Title_StageSelect_UnlocksInOrder()
     {
+        // 기록을 비운 상태에서 시작 (테스트가 끝나면 원래 기록으로 되돌린다)
+        foreach (string scene in RecordScenes) StageRecords.Clear(scene);
+
         gm.GoToTitle();
         yield return null;
         yield return null;
-
         var menu = Object.FindAnyObjectByType<TitleMenu>();
         Assert.IsNotNull(menu);
         Assert.IsNull(GameManager.Instance);
+        Assert.GreaterOrEqual(menu.stages.Count, 10);
 
         menu.StartGame();
+        Assert.IsTrue(menu.StageSelectOpen);
+        Assert.IsTrue(menu.IsUnlocked(0));    // 스테이지 1은 처음부터 열림
+        Assert.IsFalse(menu.IsUnlocked(1));   // 스테이지 2는 잠김
+        Assert.IsFalse(menu.IsUnlocked(9));
+
+        // 잠긴 스테이지는 눌러도 안 들어간다
+        menu.PlayStage(1);
         yield return null;
         yield return null;
+        Assert.AreEqual("Title", SceneManager.GetActiveScene().name);
+
+        // 스테이지 1을 깨면 스테이지 2가 열린다
+        StageRecords.Save("Stage1", 5, true);
+        Assert.IsTrue(menu.IsUnlocked(1));
+        Assert.IsFalse(menu.IsUnlocked(2));
+
+        menu.PlayStage(1);
+        yield return null;
+        yield return null;
+        Assert.AreEqual("Stage2", SceneManager.GetActiveScene().name);
         Assert.IsNotNull(GameManager.Instance);
-        Assert.AreEqual("Stage1", SceneManager.GetActiveScene().name);
     }
 
     [UnityTest]
@@ -592,11 +627,9 @@ public class GameplayTests
         GameManager gm2 = GameManager.Instance;
         Assert.IsNotNull(gm2);
         Assert.AreEqual("Stage2", SceneManager.GetActiveScene().name);
-        Assert.AreEqual("스테이지 2", gm2.stage.stageName);
+        Assert.AreEqual(2, gm2.StageNumber);
         Assert.Greater(BuildSpot.All.Count, 40);
-        Assert.IsTrue(gm2.stage.waves[gm2.stage.waves.Count - 1]
-            .groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss));
-        Assert.IsFalse(gm2.HasNextStage);   // 마지막 스테이지
+        Assert.IsTrue(gm2.HasNextStage);   // 스테이지 3으로 이어진다
     }
 
     [Test]
@@ -804,5 +837,125 @@ public class GameplayTests
         yield return null;
         yield return null;
         Assert.AreEqual(GameState.Lose, egm.State);
+    }
+
+    // ── 스테이지 3~10의 새 요소 ──
+
+    IEnumerator LoadScene(string name)
+    {
+        SceneManager.LoadScene(name);
+        yield return null;
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Stage3_TwoEntrances_EnemiesComeFromBoth()
+    {
+        yield return LoadScene("Stage3");
+        WaveSpawner sp = WaveSpawner.Instance;
+        Assert.AreEqual(1, sp.extraPaths.Count);
+        Vector3 startA = sp.path.GetPoint(0), startB = sp.extraPaths[0].GetPoint(0);
+
+        sp.StartNextWave();
+        yield return new WaitForSeconds(0.9f);   // 2마리쯤 나올 때까지
+        Assert.GreaterOrEqual(Enemy.All.Count, 2);
+        Assert.IsTrue(Enemy.All.Exists(e => Vector3.Distance(e.transform.position, startA) < 2f), "위 입구");
+        Assert.IsTrue(Enemy.All.Exists(e => Vector3.Distance(e.transform.position, startB) < 2f), "아래 입구");
+    }
+
+    [UnityTest]
+    public IEnumerator Stage6_Rocks_BlockUnitSpots()
+    {
+        yield return LoadScene("Stage6");
+        var grid = Object.FindAnyObjectByType<PlacementGrid>();
+        Assert.Greater(grid.blockedCells.Count, 0);
+        foreach (Vector2Int c in grid.blockedCells)
+        {
+            Vector3 pos = grid.CellToWorld(c.x, c.y);
+            Assert.IsFalse(BuildSpot.All.Exists(s => Vector3.Distance(s.transform.position, pos) < 0.1f), $"바위 칸 {c}에 자리가 있어요");
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator Regen_HealsAfterNotBeingHit()
+    {
+        Enemy e = SpawnEnemyAt(new Vector3(20f, 20f, 0f), 100f);
+        e.speed = 0f;
+        e.regenPerSecond = 50f;
+        e.regenDelay = 0.3f;
+        e.TakeDamage(60f);
+        float hurt = e.Hp;
+        yield return new WaitForSeconds(0.15f);
+        Assert.AreEqual(hurt, e.Hp, 0.01f);       // 맞은 직후에는 안 찬다
+        yield return new WaitForSeconds(0.6f);
+        Assert.Greater(e.Hp, hurt + 5f);           // 잠시 뒤 다시 찬다
+        Assert.LessOrEqual(e.Hp, e.maxHp);
+    }
+
+    [UnityTest]
+    public IEnumerator Shield_BlocksFirstHits()
+    {
+        Enemy prefab = gm.stage.waves[0].groups[0].enemyPrefab;
+        Enemy e = Object.Instantiate(prefab);
+        e.maxHp = 100f;
+        e.shieldHits = 2;
+        e.Init(Object.FindAnyObjectByType<EnemyPath>());
+        e.transform.position = new Vector3(20f, 20f, 0f);
+        yield return null;
+
+        e.TakeDamage(30f);
+        e.TakeDamage(30f);
+        Assert.AreEqual(100f, e.Hp, 0.01f);
+        Assert.AreEqual(0, e.ShieldLeft);
+        e.TakeDamage(30f);
+        Assert.AreEqual(70f, e.Hp, 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator Splitter_SpawnsChildrenOnDeath()
+    {
+        yield return LoadScene("Stage7");
+        Enemy spiderPrefab = null;
+        foreach (Wave w in GameManager.Instance.stage.waves)
+            foreach (SpawnGroup g in w.groups)
+                if (g.enemyPrefab.splitInto != null) spiderPrefab = g.enemyPrefab;
+        Assert.IsNotNull(spiderPrefab);
+
+        Enemy spider = Object.Instantiate(spiderPrefab);
+        spider.Init(WaveSpawner.Instance.path);
+        spider.speed = 0f;
+        yield return null;
+        int before = Enemy.All.Count;
+        spider.TakeDamage(10000f);
+        yield return null;
+        Assert.AreEqual(before - 1 + spiderPrefab.splitCount, Enemy.All.Count);
+        Assert.IsTrue(Enemy.All.TrueForAll(e => e.enemyName == spiderPrefab.splitInto.enemyName));
+    }
+
+    [UnityTest]
+    public IEnumerator Stage10_Golem_EnragesAndSummons_AndShowsBossBar()
+    {
+        yield return LoadScene("Stage10");
+        Enemy golemPrefab = null;
+        foreach (Wave w in GameManager.Instance.stage.waves)
+            foreach (SpawnGroup g in w.groups)
+                if (g.enemyPrefab.isBoss) golemPrefab = g.enemyPrefab;
+        Assert.IsNotNull(golemPrefab);
+        Assert.Greater(golemPrefab.enrageAtHp, 0f);
+        Assert.IsNotNull(golemPrefab.summonPrefab);
+
+        Enemy golem = Object.Instantiate(golemPrefab);
+        golem.summonEvery = 0.3f;   // Init 전에 바꿔야 첫 소환 시간에도 적용된다
+        golem.Init(WaveSpawner.Instance.path);
+        yield return null;
+        yield return null;
+        Assert.IsNotNull(GameObject.Find("BossBar"), "보스 체력바가 보여야 해요");
+
+        golem.armor = 0f;
+        golem.TakeDamage(golem.maxHp * 0.6f);
+        Assert.IsTrue(golem.IsEnraged);
+
+        yield return new WaitForSeconds(0.5f);
+        Assert.IsTrue(Enemy.All.Exists(e => e.enemyName == golemPrefab.summonPrefab.enemyName), "졸개가 나와야 해요");
     }
 }

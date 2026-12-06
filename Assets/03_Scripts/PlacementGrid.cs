@@ -16,6 +16,8 @@ public class PlacementGrid : MonoBehaviour
     public static PlacementGrid Instance { get; private set; }
 
     public EnemyPath path;
+    public System.Collections.Generic.List<EnemyPath> extraPaths = new System.Collections.Generic.List<EnemyPath>();   // 입구가 여러 개일 때
+    public System.Collections.Generic.List<Vector2Int> blockedCells = new System.Collections.Generic.List<Vector2Int>(); // 바위 등 유닛을 못 놓는 칸
     public BuildSpot spotPrefab;
 
     [Header("크기")]
@@ -41,7 +43,7 @@ public class PlacementGrid : MonoBehaviour
         for (int y = 0; y < rows; y++)
         {
             Vector3 center = CellToWorld(x, y);
-            if (!CanBuildAt(center)) continue;
+            if (blockedCells.Contains(new Vector2Int(x, y)) || !CanBuildAt(center)) continue;
 
             BuildSpot spot = Instantiate(spotPrefab, center, Quaternion.identity, transform);
             spot.name = $"Cell_{x}_{y}";
@@ -104,9 +106,17 @@ public class PlacementGrid : MonoBehaviour
 
     // 칸 가장자리와 길 가장자리 사이의 틈 (음수면 겹침)
     // 네모 칸이라 가로/세로 중 더 먼 쪽 거리(체비쇼프 거리)로 잰다
+    // 첫 번째 길 + 추가 입구 길
+    System.Collections.Generic.IEnumerable<EnemyPath> AllPaths()
+    {
+        if (path != null) yield return path;
+        foreach (EnemyPath p in extraPaths) if (p != null) yield return p;
+    }
+
     float RoadGap(Vector3 center)
     {
         float best = float.MaxValue;
+        foreach (EnemyPath path in AllPaths())
         for (int i = 0; i < path.SegmentCount; i++)
         {
             path.GetSegment(i, out Vector3 a, out Vector3 b);
@@ -125,6 +135,7 @@ public class PlacementGrid : MonoBehaviour
     float DistanceToRoad(Vector3 p)
     {
         float best = float.MaxValue;
+        foreach (EnemyPath path in AllPaths())
         for (int i = 0; i < path.SegmentCount; i++)
         {
             path.GetSegment(i, out Vector3 a, out Vector3 b);
@@ -143,7 +154,8 @@ public class PlacementGrid : MonoBehaviour
         for (int y = 0; y < rows; y++)
         {
             Vector3 c = CellToWorld(x, y);
-            Gizmos.color = CanBuildAt(c) ? new Color(1f, 1f, 1f, 0.3f) : new Color(1f, 0f, 0f, 0.3f);
+            bool ok = !blockedCells.Contains(new Vector2Int(x, y)) && CanBuildAt(c);
+            Gizmos.color = ok ? new Color(1f, 1f, 1f, 0.3f) : new Color(1f, 0f, 0f, 0.3f);
             Gizmos.DrawWireCube(c, Vector3.one * cellSize * spotFill);
         }
     }

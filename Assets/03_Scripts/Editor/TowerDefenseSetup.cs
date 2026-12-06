@@ -39,6 +39,35 @@ public static class TowerDefenseSetup
         new Vector2(9, 5), new Vector2(9, 1), new Vector2(13, 1), new Vector2(13, Rows),
     };
 
+    // 스테이지 3 "갈림길": 왼쪽 위/아래 두 입구가 가운데서 합쳐진다
+    static readonly Vector2[] Stage3PathA = { new Vector2(-1, 5), new Vector2(3, 5), new Vector2(3, 3), new Vector2(9, 3), new Vector2(9, 5), new Vector2(12, 5), new Vector2(12, 1), new Vector2(Columns, 1) };
+    static readonly Vector2[] Stage3PathB = { new Vector2(-1, 1), new Vector2(3, 1), new Vector2(3, 3), new Vector2(9, 3), new Vector2(9, 5), new Vector2(12, 5), new Vector2(12, 1), new Vector2(Columns, 1) };
+    // 스테이지 4 "이끼 늪": 긴 ㄷ자, 아래로 나간다
+    static readonly Vector2[] Stage4Path = { new Vector2(-1, 5), new Vector2(12, 5), new Vector2(12, 1), new Vector2(2, 1), new Vector2(2, -1) };
+    // 스테이지 5 "뱀 골짜기": 세로로 구불구불한 아주 긴 길
+    static readonly Vector2[] Stage5Path =
+    {
+        new Vector2(1, Rows), new Vector2(1, 1), new Vector2(4, 1), new Vector2(4, 5), new Vector2(7, 5),
+        new Vector2(7, 1), new Vector2(10, 1), new Vector2(10, 5), new Vector2(13, 5), new Vector2(13, -1),
+    };
+    // 스테이지 6 "바위 언덕": ㄹ자 + 곳곳에 바위
+    static readonly Vector2[] Stage6Path = { new Vector2(-1, 1), new Vector2(5, 1), new Vector2(5, 5), new Vector2(10, 5), new Vector2(10, 1), new Vector2(Columns, 1) };
+    static readonly Vector2Int[] Stage6Rocks = { new Vector2Int(2, 3), new Vector2Int(3, 4), new Vector2Int(7, 3), new Vector2Int(8, 2), new Vector2Int(12, 3), new Vector2Int(13, 4), new Vector2Int(2, 6), new Vector2Int(9, 0) };
+    // 스테이지 7 "거미 동굴": 바깥에서 안쪽으로 감기는 나선, 기지는 한가운데
+    static readonly Vector2[] Stage7Path =
+    {
+        new Vector2(-1, 6), new Vector2(13, 6), new Vector2(13, 0), new Vector2(1, 0),
+        new Vector2(1, 4), new Vector2(10, 4), new Vector2(10, 2), new Vector2(5, 2),
+    };
+    // 스테이지 8 "철의 길": 짧은 길 (단단한 적을 빨리 잡아야 한다)
+    static readonly Vector2[] Stage8Path = { new Vector2(-1, 5), new Vector2(7, 5), new Vector2(7, 1), new Vector2(Columns, 1) };
+    // 스테이지 9 "수정 신전": 위/아래 두 입구 + 바위
+    static readonly Vector2[] Stage9PathA = { new Vector2(-1, 6), new Vector2(6, 6), new Vector2(6, 3), new Vector2(10, 3), new Vector2(10, 5), new Vector2(13, 5), new Vector2(13, 1), new Vector2(Columns, 1) };
+    static readonly Vector2[] Stage9PathB = { new Vector2(-1, 0), new Vector2(6, 0), new Vector2(6, 3), new Vector2(10, 3), new Vector2(10, 5), new Vector2(13, 5), new Vector2(13, 1), new Vector2(Columns, 1) };
+    static readonly Vector2Int[] Stage9Rocks = { new Vector2Int(2, 2), new Vector2Int(3, 4), new Vector2Int(8, 1), new Vector2Int(8, 5), new Vector2Int(11, 1), new Vector2Int(4, 2) };
+    // 스테이지 10 "보스: 바위 골렘"
+    static readonly Vector2[] Stage10Path = { new Vector2(-1, 1), new Vector2(6, 1), new Vector2(6, 5), new Vector2(Columns, 5) };
+
     // 무한 모드: 판 가운데를 두르는 네모난 고리 길. 적이 왼쪽 아래에서 나와 시계 방향으로 끝없이 돈다.
     // 유닛은 고리 안쪽에만 놓을 수 있다.
     static readonly Vector2[] EndlessPath =
@@ -52,7 +81,7 @@ public static class TowerDefenseSetup
     static void SetupFromMenu()
     {
         if (!EditorUtility.DisplayDialog("샘플 씬 만들기",
-                "샘플 스프라이트, 프리팹, 스테이지 데이터, Title/Stage1/Stage2/Endless 씬을 새로 만들어 덮어씁니다. 계속할까요?",
+                "샘플 스프라이트, 프리팹, 스테이지 데이터, Title / Stage1~10 / Endless 씬을 새로 만들어 덮어씁니다. 계속할까요?",
                 "만들기", "취소")) return;
         Setup();
     }
@@ -93,6 +122,47 @@ public static class TowerDefenseSetup
         {
             e.enemyName = "보스"; e.maxHp = 350; e.speed = 0.7f; e.armor = 5; e.goldReward = 100; e.damageToBase = 5;
             e.isBoss = true;
+            AddHealthBar(e, square);
+        });
+
+        // 이끼 슬라임: 한동안 안 맞으면 체력이 다시 찬다
+        Enemy slime = SavePrefab<Enemy>("Enemy_Slime", circle, new Color(0.35f, 0.8f, 0.35f), 0.5f, 10, e =>
+        {
+            e.enemyName = "이끼 슬라임"; e.maxHp = 30; e.speed = 1.2f; e.goldReward = 8; e.damageToBase = 1;
+            e.regenPerSecond = 8f; e.regenDelay = 1.5f;
+            AddHealthBar(e, square);
+        });
+        // 독거미: 죽으면 새끼 거미 2마리로 갈라진다
+        Enemy spiderling = SavePrefab<Enemy>("Enemy_Spiderling", circle, new Color(0.7f, 0.5f, 0.8f), 0.3f, 10, e =>
+        {
+            e.enemyName = "새끼 거미"; e.maxHp = 6; e.speed = 2.2f; e.goldReward = 2; e.damageToBase = 1;
+            AddHealthBar(e, square);
+        });
+        Enemy spider = SavePrefab<Enemy>("Enemy_Spider", circle, new Color(0.5f, 0.3f, 0.6f), 0.5f, 10, e =>
+        {
+            e.enemyName = "독거미"; e.maxHp = 24; e.speed = 1.3f; e.goldReward = 6; e.damageToBase = 1;
+            e.splitInto = spiderling; e.splitCount = 2;
+            AddHealthBar(e, square);
+        });
+        // 수정 기사: 처음 3번은 보호막이 막아 준다 (빠르게 여러 번 때리는 유닛이 유리)
+        Enemy shielded = SavePrefab<Enemy>("Enemy_Shield", square, new Color(0.4f, 0.85f, 0.95f), 0.5f, 10, e =>
+        {
+            e.enemyName = "수정 기사"; e.maxHp = 22; e.armor = 1; e.speed = 1.2f; e.goldReward = 9; e.damageToBase = 1;
+            e.shieldHits = 3;
+            AddHealthBar(e, square);
+        });
+        // 바위 골렘 (10스테이지 보스): 체력 절반에서 분노해 빨라지고, 8초마다 졸개 3마리를 부른다
+        Enemy pebble = SavePrefab<Enemy>("Enemy_Pebble", circle, new Color(0.6f, 0.55f, 0.5f), 0.35f, 10, e =>
+        {
+            e.enemyName = "바위 졸개"; e.maxHp = 12; e.armor = 2; e.speed = 1.6f; e.goldReward = 2; e.damageToBase = 1;
+            AddHealthBar(e, square);
+        });
+        Enemy golem = SavePrefab<Enemy>("Enemy_Golem", square, new Color(0.55f, 0.48f, 0.42f), 1.1f, 11, e =>
+        {
+            e.enemyName = "바위 골렘"; e.maxHp = 1000; e.armor = 6; e.speed = 0.55f; e.goldReward = 300; e.damageToBase = 10;
+            e.isBoss = true;
+            e.enrageAtHp = 0.5f; e.enrageSpeedMultiplier = 1.6f;
+            e.summonPrefab = pebble; e.summonCount = 3; e.summonEvery = 8f;
             AddHealthBar(e, square);
         });
 
@@ -181,63 +251,146 @@ public static class TowerDefenseSetup
         BuildSpot spotPrefab = SavePrefab<BuildSpot>("BuildSpot", square, new Color(1f, 1f, 1f, 0.12f), 0.9f, 0, null);
 
         // ── 3. 스테이지 데이터 ──
-        StageData stage1 = ScriptableObject.CreateInstance<StageData>();
-        stage1.stageName = "스테이지 1";
-        stage1.startGold = 120;
-        stage1.startLives = 10;
-        stage1.waves = new List<Wave>
+        // 보스는 보스 스테이지(10, 20, 30…)에서만 나온다
+        var stages = new List<StageDef>
         {
-            new Wave { clearBonusGold = 20, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = enemy, count = 6, interval = 1.2f } } },
-            new Wave { clearBonusGold = 30, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = enemy, count = 8, interval = 1f },
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 5, interval = 0.6f, delayBefore = 2f } } },
-            new Wave { clearBonusGold = 40, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 10, interval = 0.5f },
-                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.7f, delayBefore = 1f },
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 2, interval = 2f, delayBefore = 1f } } },
-            new Wave { clearBonusGold = 50, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 4, interval = 1.5f },
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 12, interval = 0.4f, delayBefore = 1f },
-                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.6f, delayBefore = 1f } } },
-            new Wave { clearBonusGold = 0, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.6f },
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 5, interval = 1.2f, delayBefore = 1f },
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 10, interval = 0.4f, delayBefore = 1f },
-                new SpawnGroup { enemyPrefab = bossEnemy, count = 1, interval = 1f, delayBefore = 2f } } },
+            new StageDef("Stage1", "초원", 120, 1.0f, Stage1Path)
+            {
+                waves = {
+                    W(20, G(enemy, 6, 1.2f)),
+                    W(30, G(enemy, 8, 1f), G(fastEnemy, 5, 0.6f, 2f)),
+                    W(40, G(fastEnemy, 10, 0.5f), G(enemy, 10, 0.7f, 1f), G(tankEnemy, 2, 2f, 1f)),
+                    W(50, G(tankEnemy, 4, 1.5f), G(fastEnemy, 12, 0.4f, 1f), G(enemy, 10, 0.6f, 1f)),
+                    W(0, G(enemy, 10, 0.6f), G(tankEnemy, 6, 1.2f, 1f), G(fastEnemy, 10, 0.4f, 1f), G(tankEnemy, 3, 1f, 2f)),
+                },
+            },
+            new StageDef("Stage2", "지그재그 협곡", 150, 1.05f, Stage2Path)
+            {
+                waves = {
+                    W(25, G(enemy, 10, 0.9f)),
+                    W(30, G(fastEnemy, 12, 0.5f), G(enemy, 8, 0.8f, 1f)),
+                    W(40, G(tankEnemy, 4, 1.5f), G(enemy, 12, 0.6f, 1f)),
+                    W(50, G(fastEnemy, 16, 0.35f), G(tankEnemy, 5, 1.2f, 1f)),
+                    W(60, G(enemy, 12, 0.5f), G(tankEnemy, 5, 1f, 2f)),
+                    W(60, G(tankEnemy, 8, 1f), G(fastEnemy, 20, 0.3f, 1f)),
+                    W(0, G(tankEnemy, 6, 1f), G(enemy, 15, 0.4f, 1f), G(tankEnemy, 6, 0.8f, 2f)),
+                },
+            },
+            new StageDef("Stage3", "갈림길", 150, 1.15f, Stage3PathA, Stage3PathB)
+            {
+                waves = {
+                    W(25, G(enemy, 12, 0.7f)),
+                    W(30, G(fastEnemy, 14, 0.4f)),
+                    W(40, G(enemy, 12, 0.5f), G(fastEnemy, 10, 0.4f, 1f)),
+                    W(45, G(tankEnemy, 6, 1.2f), G(enemy, 10, 0.5f, 1f)),
+                    W(50, G(fastEnemy, 20, 0.3f), G(tankEnemy, 4, 1f, 1f)),
+                    W(0, G(enemy, 16, 0.4f), G(tankEnemy, 8, 0.8f, 1f), G(fastEnemy, 16, 0.3f, 1f)),
+                },
+            },
+            new StageDef("Stage4", "이끼 늪", 160, 1.25f, Stage4Path)
+            {
+                waves = {
+                    W(25, G(enemy, 10, 0.8f)),
+                    W(30, G(slime, 4, 1.5f)),
+                    W(40, G(enemy, 10, 0.6f), G(slime, 5, 1.2f, 1f)),
+                    W(45, G(fastEnemy, 14, 0.4f), G(slime, 6, 1f, 1f)),
+                    W(50, G(tankEnemy, 5, 1.2f), G(slime, 6, 1f, 1f)),
+                    W(55, G(slime, 12, 0.8f)),
+                    W(0, G(slime, 10, 0.7f), G(tankEnemy, 6, 1f, 1f), G(fastEnemy, 16, 0.3f, 1f)),
+                },
+            },
+            new StageDef("Stage5", "뱀 골짜기", 170, 1.35f, Stage5Path)
+            {
+                waves = {
+                    W(25, G(fastEnemy, 15, 0.4f)),
+                    W(30, G(enemy, 12, 0.5f), G(fastEnemy, 10, 0.3f, 1f)),
+                    W(35, G(fastEnemy, 20, 0.3f)),
+                    W(40, G(slime, 6, 1f), G(fastEnemy, 15, 0.3f, 1f)),
+                    W(45, G(tankEnemy, 6, 1f), G(fastEnemy, 20, 0.25f, 1f)),
+                    W(50, G(fastEnemy, 30, 0.2f)),
+                    W(55, G(slime, 8, 0.8f), G(fastEnemy, 25, 0.2f, 1f)),
+                    W(0, G(tankEnemy, 8, 0.8f), G(fastEnemy, 35, 0.2f, 1f), G(slime, 8, 0.7f, 1f)),
+                },
+            },
+            new StageDef("Stage6", "바위 언덕", 180, 1.45f, Stage6Path)
+            {
+                rocks = Stage6Rocks,
+                waves = {
+                    W(30, G(enemy, 14, 0.6f)),
+                    W(35, G(tankEnemy, 5, 1.2f)),
+                    W(40, G(slime, 8, 0.9f), G(enemy, 10, 0.5f, 1f)),
+                    W(45, G(tankEnemy, 7, 1f), G(fastEnemy, 14, 0.35f, 1f)),
+                    W(50, G(slime, 10, 0.8f), G(tankEnemy, 5, 1f, 1f)),
+                    W(55, G(fastEnemy, 24, 0.25f), G(tankEnemy, 6, 0.9f, 1f)),
+                    W(60, G(slime, 12, 0.7f), G(tankEnemy, 8, 0.8f, 1f)),
+                    W(0, G(tankEnemy, 12, 0.7f), G(slime, 12, 0.6f, 1f), G(fastEnemy, 20, 0.25f, 1f)),
+                },
+            },
+            new StageDef("Stage7", "거미 동굴", 180, 1.55f, Stage7Path)
+            {
+                waves = {
+                    W(30, G(enemy, 12, 0.6f)),
+                    W(35, G(spider, 5, 1.2f)),
+                    W(40, G(spider, 7, 1f), G(fastEnemy, 12, 0.35f, 1f)),
+                    W(45, G(tankEnemy, 6, 1f), G(spider, 6, 1f, 1f)),
+                    W(50, G(slime, 8, 0.8f), G(spider, 8, 0.9f, 1f)),
+                    W(55, G(spider, 14, 0.6f)),
+                    W(60, G(tankEnemy, 8, 0.8f), G(spider, 10, 0.7f, 1f)),
+                    W(0, G(spider, 16, 0.5f), G(slime, 10, 0.6f, 1f), G(tankEnemy, 8, 0.8f, 1f)),
+                },
+            },
+            new StageDef("Stage8", "철의 길", 190, 1.65f, Stage8Path)
+            {
+                waves = {
+                    W(30, G(tankEnemy, 5, 1.2f)),
+                    W(35, G(tankEnemy, 6, 1f), G(enemy, 10, 0.5f, 1f)),
+                    W(40, G(tankEnemy, 8, 0.9f)),
+                    W(45, G(spider, 8, 0.8f), G(tankEnemy, 6, 0.9f, 1f)),
+                    W(50, G(tankEnemy, 10, 0.8f), G(fastEnemy, 14, 0.3f, 1f)),
+                    W(55, G(slime, 10, 0.7f), G(tankEnemy, 8, 0.8f, 1f)),
+                    W(60, G(tankEnemy, 14, 0.7f)),
+                    W(0, G(tankEnemy, 16, 0.6f), G(spider, 10, 0.6f, 1f), G(slime, 10, 0.6f, 1f)),
+                },
+            },
+            new StageDef("Stage9", "수정 신전", 200, 1.75f, Stage9PathA, Stage9PathB)
+            {
+                rocks = Stage9Rocks,
+                waves = {
+                    W(30, G(enemy, 14, 0.5f)),
+                    W(35, G(shielded, 6, 1f)),
+                    W(40, G(shielded, 8, 0.9f), G(fastEnemy, 12, 0.35f, 1f)),
+                    W(45, G(tankEnemy, 6, 1f), G(shielded, 8, 0.8f, 1f)),
+                    W(50, G(spider, 10, 0.7f), G(shielded, 8, 0.8f, 1f)),
+                    W(55, G(slime, 10, 0.7f), G(shielded, 10, 0.7f, 1f)),
+                    W(60, G(fastEnemy, 24, 0.25f), G(tankEnemy, 8, 0.8f, 1f)),
+                    W(65, G(shielded, 14, 0.6f), G(spider, 10, 0.6f, 1f)),
+                    W(0, G(shielded, 14, 0.5f), G(tankEnemy, 10, 0.7f, 1f), G(spider, 12, 0.5f, 1f), G(slime, 10, 0.5f, 1f)),
+                },
+            },
+            new StageDef("Stage10", "보스: 바위 골렘", 200, 1.85f, Stage10Path)
+            {
+                boss = true,
+                waves = {
+                    W(40, G(enemy, 16, 0.5f), G(fastEnemy, 12, 0.3f, 1f)),
+                    W(50, G(tankEnemy, 8, 0.9f), G(shielded, 8, 0.8f, 1f)),
+                    W(60, G(spider, 12, 0.6f), G(slime, 10, 0.6f, 1f)),
+                    W(0, G(golem, 1, 1f, 2f)),
+                },
+            },
         };
-        string stage1Path = SaveAsset(stage1, "Stage1");
 
-        // 스테이지 2: 웨이브 7개, 중간(5)과 마지막(7)에 보스
-        StageData stage2 = ScriptableObject.CreateInstance<StageData>();
-        stage2.stageName = "스테이지 2";
-        stage2.startGold = 150;
-        stage2.startLives = 10;
-        stage2.waves = new List<Wave>
+        var stagePaths = new List<(string scene, string dataPath)>();
+        foreach (StageDef def in stages)
         {
-            new Wave { clearBonusGold = 25, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.9f } } },
-            new Wave { clearBonusGold = 30, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 12, interval = 0.5f },
-                new SpawnGroup { enemyPrefab = enemy, count = 8, interval = 0.8f, delayBefore = 1f } } },
-            new Wave { clearBonusGold = 40, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 4, interval = 1.5f },
-                new SpawnGroup { enemyPrefab = enemy, count = 12, interval = 0.6f, delayBefore = 1f } } },
-            new Wave { clearBonusGold = 50, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 16, interval = 0.35f },
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 5, interval = 1.2f, delayBefore = 1f } } },
-            new Wave { clearBonusGold = 80, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = enemy, count = 12, interval = 0.5f },
-                new SpawnGroup { enemyPrefab = bossEnemy, count = 1, interval = 1f, delayBefore = 2f } } },
-            new Wave { clearBonusGold = 60, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 8, interval = 1f },
-                new SpawnGroup { enemyPrefab = fastEnemy, count = 20, interval = 0.3f, delayBefore = 1f } } },
-            new Wave { clearBonusGold = 0, groups = new List<SpawnGroup> {
-                new SpawnGroup { enemyPrefab = tankEnemy, count = 6, interval = 1f },
-                new SpawnGroup { enemyPrefab = enemy, count = 15, interval = 0.4f, delayBefore = 1f },
-                new SpawnGroup { enemyPrefab = bossEnemy, count = 2, interval = 4f, delayBefore = 2f } } },
-        };
-        string stage2Path = SaveAsset(stage2, "Stage2");
+            StageData data = ScriptableObject.CreateInstance<StageData>();
+            data.stageName = def.name;
+            data.startGold = def.gold;
+            data.startLives = 10;
+            data.enemyHpMultiplier = def.hp;
+            data.isBossStage = def.boss;
+            data.waves = def.waves;
+            stagePaths.Add((def.scene, SaveAsset(data, def.scene)));
+        }
 
         // 무한 모드: 웨이브를 미리 적지 않고 게임 중에 끝없이 만든다
         StageData endless = ScriptableObject.CreateInstance<StageData>();
@@ -253,24 +406,53 @@ public static class TowerDefenseSetup
         string endlessPath = SaveAsset(endless, "Endless");
 
         // ── 4. 씬 ──
-        string scene1 = BuildStageScene("Stage1", stage1Path, dbPath, Stage1Path);
-        string scene2 = BuildStageScene("Stage2", stage2Path, dbPath, Stage2Path);
-        string sceneEndless = BuildStageScene("Endless", endlessPath, dbPath, EndlessPath, loop: true);
-        BuildTitleScene(new[] { ("Stage1", stage1Path), ("Stage2", stage2Path) });
-
-        // 빌드 설정에 씬 등록 (첫 번째 씬 = 게임을 켜면 나오는 타이틀)
-        EditorBuildSettings.scenes = new[]
+        var buildScenes = new List<EditorBuildSettingsScene> { new EditorBuildSettingsScene(TitleScenePath, true) };
+        for (int i = 0; i < stages.Count; i++)
         {
-            new EditorBuildSettingsScene(TitleScenePath, true),
-            new EditorBuildSettingsScene(scene1, true),
-            new EditorBuildSettingsScene(scene2, true),
-            new EditorBuildSettingsScene(sceneEndless, true),   // "Stage"로 시작하지 않아서 스테이지 2 다음으로 자동으로 넘어가지 않는다
-        };
+            string scenePath = BuildStageScene(stages[i].scene, stagePaths[i].dataPath, dbPath, stages[i].paths, stages[i].rocks);
+            buildScenes.Add(new EditorBuildSettingsScene(scenePath, true));
+        }
+        // "Stage"로 시작하지 않아서 마지막 스테이지 다음으로 자동으로 넘어가지 않는다
+        string sceneEndless = BuildStageScene("Endless", endlessPath, dbPath, new[] { EndlessPath }, null, loop: true);
+        buildScenes.Add(new EditorBuildSettingsScene(sceneEndless, true));
+        BuildTitleScene(stagePaths.ToArray());
+
+        // 빌드 설정에 씬 등록 (첫 번째 씬 = 게임을 켜면 나오는 타이틀, 그다음 스테이지 순서)
+        EditorBuildSettings.scenes = buildScenes.ToArray();
         PlayerSettings.productName = "TowerDefense";
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene(TitleScenePath, OpenSceneMode.Single);
-        Debug.Log("[TowerDefenseSetup] 샘플 씬 생성 완료: Title, Stage1, Stage2, Endless");
+        Debug.Log("[TowerDefenseSetup] 샘플 씬 생성 완료: Title, Stage1~10, Endless");
+    }
+
+    // 스테이지 하나의 설계: 씬 이름, 표시 이름, 시작 골드, 적 체력 배율, 길(입구마다 하나), 바위, 웨이브
+    class StageDef
+    {
+        public string scene, name;
+        public int gold;
+        public float hp;
+        public bool boss;
+        public Vector2[][] paths;
+        public Vector2Int[] rocks;
+        public List<Wave> waves = new List<Wave>();
+
+        public StageDef(string scene, string name, int gold, float hp, params Vector2[][] paths)
+        {
+            this.scene = scene; this.name = name; this.gold = gold; this.hp = hp; this.paths = paths;
+        }
+    }
+
+    // 웨이브 = 클리어 보너스 골드 + 적 그룹들
+    static Wave W(int bonus, params SpawnGroup[] groups)
+    {
+        return new Wave { clearBonusGold = bonus, groups = new List<SpawnGroup>(groups) };
+    }
+
+    // 적 그룹 = 어떤 적을, 몇 마리, 몇 초 간격으로, 몇 초 기다린 뒤에
+    static SpawnGroup G(Enemy enemy, int count, float interval, float delay = 0f)
+    {
+        return new SpawnGroup { enemyPrefab = enemy, count = count, interval = interval, delayBefore = delay };
     }
 
     static string SaveAsset(Object asset, string name)
@@ -290,8 +472,9 @@ public static class TowerDefenseSetup
     }
 
     // 스테이지 씬 하나 만들기: 길, 기지, 배치 격자, 게임 시스템
+    // pathList = 입구마다 길 하나 (첫 번째 길의 끝에 기지), rocks = 유닛을 못 놓는 바위 칸
     // loop = true면 마지막 경유지가 처음과 이어지는 고리 길 (기지 없음)
-    static string BuildStageScene(string sceneName, string stagePath, string dbPath, Vector2[] pathCells, bool loop = false)
+    static string BuildStageScene(string sceneName, string stagePath, string dbPath, Vector2[][] pathList, Vector2Int[] rocks, bool loop = false)
     {
         string scenePath = $"{SceneDir}/{sceneName}.unity";
         var scene = NewSceneFromTemplate(scenePath);
@@ -302,19 +485,8 @@ public static class TowerDefenseSetup
         StageData stage = AssetDatabase.LoadAssetAtPath<StageData>(stagePath);
         UnitDatabase db = AssetDatabase.LoadAssetAtPath<UnitDatabase>(dbPath);
 
-        // 적이 다니는 길 (경유지 P0 → P끝)
-        Vector3[] points = new Vector3[pathCells.Length];
-        for (int i = 0; i < points.Length; i++) points[i] = Cell(pathCells[i].x, pathCells[i].y);
         GameObject map = new GameObject("Map");
-        EnemyPath path = new GameObject("EnemyPath").AddComponent<EnemyPath>();
-        path.transform.SetParent(map.transform);
-        path.loop = loop;
-        for (int i = 0; i < points.Length; i++)
-        {
-            GameObject p = new GameObject("P" + i);
-            p.transform.SetParent(path.transform);
-            p.transform.position = points[i];
-        }
+        Sprite circle = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteDir + "/Circle.png");
 
         // 바닥: Tiles/Grass.png가 있으면 화면 전체에 깐다 (없으면 카메라 배경색)
         Sprite grassArt = LoadArt(TileArtDir, "Grass");
@@ -329,10 +501,98 @@ public static class TowerDefenseSetup
             ground.sortingOrder = -20;
         }
 
-        // 길 그림 (경유지 사이를 막대로 채움). Tiles/Road.png가 있으면 그 그림을 반복해서 깐다
+        // 적이 다니는 길 (입구마다 하나. 경유지 P0 → P끝)
+        var paths = new List<EnemyPath>();
+        for (int k = 0; k < pathList.Length; k++)
+        {
+            Vector2[] cells = pathList[k];
+            EnemyPath path = new GameObject(k == 0 ? "EnemyPath" : "EnemyPath" + (k + 1)).AddComponent<EnemyPath>();
+            path.transform.SetParent(map.transform);
+            path.loop = loop;
+            for (int i = 0; i < cells.Length; i++)
+            {
+                GameObject p = new GameObject("P" + i);
+                p.transform.SetParent(path.transform);
+                p.transform.position = Cell(cells[i].x, cells[i].y);
+            }
+            paths.Add(path);
+            DrawRoad(map.transform, cells, loop, square, k);
+        }
+
+        // 바위 (유닛을 못 놓는 칸). Tiles/Rock.png가 있으면 그 그림
+        if (rocks != null)
+        {
+            Sprite rockArt = LoadArt(TileArtDir, "Rock");
+            foreach (Vector2Int r in rocks)
+            {
+                var rock = new GameObject($"Rock_{r.x}_{r.y}").AddComponent<SpriteRenderer>();
+                rock.transform.SetParent(map.transform);
+                rock.transform.position = Cell(r.x, r.y);
+                rock.transform.localScale = Vector3.one * CellSize * 0.8f;
+                rock.sprite = rockArt != null ? rockArt : circle;
+                rock.color = rockArt != null ? Color.white : new Color(0.45f, 0.45f, 0.48f);
+                rock.sortingOrder = -6;
+            }
+        }
+
+        // 기지: 길이 판 밖으로 나가기 직전의 마지막 칸 (고리 길에는 없다)
+        Vector2 last = pathList[0][pathList[0].Length - 1];
+        GameObject baseObj = loop ? null : new GameObject("Base");
+        if (baseObj != null)
+        {
+            baseObj.transform.SetParent(map.transform);
+            baseObj.transform.position = Cell(Mathf.Clamp(last.x, 0, Columns - 1), Mathf.Clamp(last.y, 0, Rows - 1));
+            baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
+            var baseSr = baseObj.AddComponent<SpriteRenderer>();
+            Sprite baseArt = LoadArt(TileArtDir, "Base");   // Tiles/Base.png가 있으면 그 그림
+            baseSr.sprite = baseArt != null ? baseArt : square;
+            baseSr.color = baseArt != null ? Color.white : new Color(0.2f, 0.8f, 0.3f);
+            baseSr.sortingOrder = -5;
+        }
+
+        // 유닛 배치 격자 (게임 시작 때 길이 아닌 칸마다 자리가 자동으로 생김)
+        PlacementGrid grid = new GameObject("PlacementGrid").AddComponent<PlacementGrid>();
+        grid.transform.SetParent(map.transform);
+        grid.path = paths[0];
+        grid.extraPaths = paths.GetRange(1, paths.Count - 1);
+        if (rocks != null) grid.blockedCells = new List<Vector2Int>(rocks);
+        grid.spotPrefab = spotPrefab;
+        grid.transform.position = BoardCenter;
+        grid.cellSize = CellSize;
+        grid.columns = Columns;
+        grid.rows = Rows;
+        grid.unitScale = UnitScale;
+        grid.roadHalfWidth = RoadWidth / 2f;
+        grid.insideLoopOnly = loop;
+
+        // 위아래 UI 바에 칸이 가려지지 않게 카메라를 조금 멀리
+        Camera.main.orthographicSize = 5.6f;
+
+        // 게임 시스템 오브젝트
+        GameObject systems = new GameObject("GameSystems");
+        var gm = systems.AddComponent<GameManager>();
+        gm.stage = stage;
+        var spawner = systems.AddComponent<WaveSpawner>();
+        spawner.path = paths[0];
+        spawner.extraPaths = paths.GetRange(1, paths.Count - 1);
+        var summoner = systems.AddComponent<UnitSummoner>();
+        summoner.database = db;
+        summoner.drawCost = 30;
+        summoner.drawCostIncrease = 0;
+        systems.AddComponent<GameHUD>();
+
+        EditorSceneManager.SaveScene(scene);
+        return scenePath;
+    }
+
+    // 길 그림 (경유지 사이를 막대로 채움). Tiles/Road.png가 있으면 그 그림을 반복해서 깐다
+    static void DrawRoad(Transform map, Vector2[] cells, bool loop, Sprite square, int index)
+    {
         Sprite roadArt = LoadArt(TileArtDir, "Road");
-        GameObject road = new GameObject("RoadVisual");
-        road.transform.SetParent(map.transform);
+        GameObject road = new GameObject(index == 0 ? "RoadVisual" : "RoadVisual" + (index + 1));
+        road.transform.SetParent(map);
+        Vector3[] points = new Vector3[cells.Length];
+        for (int i = 0; i < points.Length; i++) points[i] = Cell(cells[i].x, cells[i].y);
         int segments = loop ? points.Length : points.Length - 1;
         for (int i = 0; i < segments; i++)
         {
@@ -358,52 +618,6 @@ public static class TowerDefenseSetup
                 sr.color = new Color(0.55f, 0.4f, 0.25f);
             }
         }
-
-        // 기지: 길이 판 밖으로 나가기 직전의 마지막 칸 (고리 길에는 없다)
-        Vector2 last = pathCells[pathCells.Length - 1];
-        GameObject baseObj = loop ? null : new GameObject("Base");
-        if (baseObj != null)
-        {
-            baseObj.transform.SetParent(map.transform);
-            baseObj.transform.position = Cell(Mathf.Clamp(last.x, 0, Columns - 1), Mathf.Clamp(last.y, 0, Rows - 1));
-            baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
-            var baseSr = baseObj.AddComponent<SpriteRenderer>();
-            Sprite baseArt = LoadArt(TileArtDir, "Base");   // Tiles/Base.png가 있으면 그 그림
-            baseSr.sprite = baseArt != null ? baseArt : square;
-            baseSr.color = baseArt != null ? Color.white : new Color(0.2f, 0.8f, 0.3f);
-            baseSr.sortingOrder = -5;
-        }
-
-        // 유닛 배치 격자 (게임 시작 때 길이 아닌 칸마다 자리가 자동으로 생김)
-        PlacementGrid grid = new GameObject("PlacementGrid").AddComponent<PlacementGrid>();
-        grid.transform.SetParent(map.transform);
-        grid.path = path;
-        grid.spotPrefab = spotPrefab;
-        grid.transform.position = BoardCenter;
-        grid.cellSize = CellSize;
-        grid.columns = Columns;
-        grid.rows = Rows;
-        grid.unitScale = UnitScale;
-        grid.roadHalfWidth = RoadWidth / 2f;
-        grid.insideLoopOnly = loop;
-
-        // 위아래 UI 바에 칸이 가려지지 않게 카메라를 조금 멀리
-        Camera.main.orthographicSize = 5.6f;
-
-        // 게임 시스템 오브젝트
-        GameObject systems = new GameObject("GameSystems");
-        var gm = systems.AddComponent<GameManager>();
-        gm.stage = stage;
-        var spawner = systems.AddComponent<WaveSpawner>();
-        spawner.path = path;
-        var summoner = systems.AddComponent<UnitSummoner>();
-        summoner.database = db;
-        summoner.drawCost = 30;
-        summoner.drawCostIncrease = 0;
-        systems.AddComponent<GameHUD>();
-
-        EditorSceneManager.SaveScene(scene);
-        return scenePath;
     }
 
     // 타이틀(스테이지 선택) 씬

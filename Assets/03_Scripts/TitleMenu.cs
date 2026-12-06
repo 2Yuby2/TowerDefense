@@ -5,8 +5,10 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using static UIKit;
 
-// 타이틀 화면. Title 씬에 하나 둔다. "게임 시작"을 누르면 Stages 목록의 첫 스테이지부터 시작한다.
-// 다음 스테이지로는 승리 창의 "다음 스테이지" 버튼으로 넘어간다 (Build Profiles의 씬 순서대로).
+// 타이틀 화면. Title 씬에 하나 둔다.
+// "게임 시작"을 누르면 스테이지 선택 화면이 나온다 (해금식):
+//   스테이지 1은 처음부터 열려 있고, 스테이지를 깨면 다음 스테이지가 열린다.
+//   스테이지를 깨면 게임 안에서 다음 스테이지로 자동으로 넘어간다 (Build Profiles의 씬 순서대로).
 // UI는 실행될 때 코드로 만든다.
 public class TitleMenu : MonoBehaviour
 {
@@ -32,7 +34,11 @@ public class TitleMenu : MonoBehaviour
     class Floater { public RectTransform rt; public Vector2 velocity; public float spin; }
     readonly List<Floater> floaters = new List<Floater>();
 
-    RectTransform root, mainPanel;
+    RectTransform root, mainPanel, stagePanel;
+
+    // 스테이지 선택 칸 하나
+    class StageCard { public Button button; public Image image; public Outline outline; public Text number, name, record; }
+    readonly List<StageCard> cards = new List<StageCard>();
     Text titleText, endlessText;
     SettingsWindow settings;
 
@@ -48,12 +54,123 @@ public class TitleMenu : MonoBehaviour
         Stretch(bg);
         BuildFloaters();
         BuildMainPanel();
+        BuildStagePanel();
         settings = new SettingsWindow(root);   // 맨 나중에 만들어야 다른 UI 위에 보인다
+        ShowStageSelect(false);
     }
 
     void Start()
     {
         SoundManager.StartMusic();
+        Loc.Changed += RefreshCards;
+    }
+
+    void OnDestroy()
+    {
+        Loc.Changed -= RefreshCards;
+    }
+
+    // ── 스테이지 선택 (해금식) ──
+
+    public bool StageSelectOpen => stagePanel.gameObject.activeSelf;
+
+    // index번째 스테이지(0부터)가 열려 있는지: 첫 스테이지이거나, 바로 앞 스테이지를 깼으면
+    public bool IsUnlocked(int index)
+    {
+        if (index < 0 || index >= stages.Count) return false;
+        return index == 0 || StageRecords.IsCleared(stages[index - 1].sceneName);
+    }
+
+    public void ShowStageSelect(bool show)
+    {
+        mainPanel.gameObject.SetActive(!show);
+        stagePanel.gameObject.SetActive(show);
+        if (show) RefreshCards();
+    }
+
+    // 열린 스테이지만 시작할 수 있다
+    public void PlayStage(int index)
+    {
+        if (!IsUnlocked(index))
+        {
+            SoundManager.Play(Sfx.Drop);
+            return;
+        }
+        LoadStage(stages[index].sceneName);
+    }
+
+    void BuildStagePanel()
+    {
+        stagePanel = NewRect("StageSelect", root);
+        Stretch(stagePanel);
+
+        var title = NewText("Title", stagePanel, "스테이지 선택", 64, TextAnchor.MiddleCenter);
+        title.fontStyle = FontStyle.Bold;
+        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -110), new Vector2(1000, 90));
+        title.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+
+        // 5칸씩 줄을 맞춰 놓는다
+        const int perRow = 5;
+        const float w = 300f, h = 210f, gap = 30f;
+        int rows = Mathf.CeilToInt(stages.Count / (float)perRow);
+        for (int i = 0; i < stages.Count; i++)
+        {
+            int index = i;
+            int col = i % perRow, row = i / perRow;
+            int inRow = Mathf.Min(perRow, stages.Count - row * perRow);
+            float x = (col - (inRow - 1) / 2f) * (w + gap);
+            float y = ((rows - 1) / 2f - row) * (h + gap) + 10f;
+
+            var (btn, _) = NewButton("Stage" + (i + 1), stagePanel, "", WindowColor, () => PlayStage(index), 20);
+            var rt = (RectTransform)btn.transform;
+            Place(rt, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(w, h));
+            var card = new StageCard { button = btn, image = btn.image, outline = btn.gameObject.AddComponent<Outline>() };
+            card.outline.effectDistance = new Vector2(3, -3);
+
+            card.number = NewText("Number", rt, "", 60, TextAnchor.MiddleCenter);
+            card.number.fontStyle = FontStyle.Bold;
+            card.number.supportRichText = true;
+            Place(card.number.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(w - 20, 80));
+            card.name = NewText("Name", rt, "", 26, TextAnchor.MiddleCenter);
+            Place(card.name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -15), new Vector2(w - 20, 36));
+            card.record = NewText("Record", rt, "", 22, TextAnchor.MiddleCenter);
+            card.record.supportRichText = true;
+            Place(card.record.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 34), new Vector2(w - 20, 32));
+            cards.Add(card);
+        }
+
+        var (back, _) = NewButton("Back", stagePanel, "뒤로", GrayBtn, () => { SoundManager.Play(Sfx.Click); ShowStageSelect(false); }, 32);
+        Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(0, 100), new Vector2(300, 80));
+    }
+
+    // 잠김/열림/클리어 상태와 기록을 다시 쓴다
+    void RefreshCards()
+    {
+        for (int i = 0; i < cards.Count; i++)
+        {
+            StageCard c = cards[i];
+            StageEntry entry = stages[i];
+            bool unlocked = IsUnlocked(i);
+            bool cleared = StageRecords.IsCleared(entry.sceneName);
+            bool boss = entry.data != null && entry.data.isBossStage;
+            int waves = entry.data != null ? entry.data.waves.Count : 0;
+            int best = StageRecords.BestWave(entry.sceneName);
+
+            c.image.color = !unlocked ? new Color(0.13f, 0.13f, 0.16f) : boss ? new Color(0.3f, 0.1f, 0.12f) : WindowColor;
+            c.outline.effectColor = cleared ? new Color(1f, 0.8f, 0.2f, 0.9f)
+                                  : boss && unlocked ? new Color(1f, 0.35f, 0.3f, 0.9f)
+                                  : unlocked ? new Color(1f, 1f, 1f, 0.3f) : new Color(1f, 1f, 1f, 0.05f);
+
+            string numberColor = !unlocked ? "555555" : boss ? "FF6B5B" : "FFFFFF";
+            c.number.text = $"<color=#{numberColor}>{i + 1}</color>";
+            c.name.text = unlocked ? Loc.T(entry.data != null ? entry.data.stageName : entry.sceneName) : "";
+            c.name.color = boss ? new Color(1f, 0.55f, 0.5f) : Color.white;
+
+            if (!unlocked) c.record.text = $"<color=#777777>{Loc.T("잠김")}</color>";
+            else if (cleared) c.record.text = $"<color=#FFD54A>★ {Loc.T("클리어")}</color>";
+            else if (best > 0) c.record.text = $"<color=#AAAAAA>{Loc.F("최고 웨이브 {0}", best)}" + (waves > 0 ? $" / {waves}" : "") + "</color>";
+            else c.record.text = $"<color=#9FD8FF>{Loc.T("도전!")}</color>";
+        }
     }
 
     void BuildFloaters()
@@ -111,11 +228,12 @@ public class TitleMenu : MonoBehaviour
         Place((RectTransform)quit.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -330), new Vector2(420, 72));
     }
 
-    // 첫 스테이지부터 시작
+    // "게임 시작": 스테이지 선택 화면을 연다
     public void StartGame()
     {
         if (stages.Count == 0) { Debug.LogError("TitleMenu의 Stages 목록이 비어 있어요"); return; }
-        LoadStage(stages[0].sceneName);
+        SoundManager.Play(Sfx.Click);
+        ShowStageSelect(true);
     }
 
     // 무한 모드 시작

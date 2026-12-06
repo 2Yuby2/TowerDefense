@@ -139,6 +139,27 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex + 1);
     }
 
+    // 씬 이름 "Stage3" → 3 (무한 모드 등 스테이지가 아니면 0)
+    public int StageNumber => ParseStageNumber(SceneManager.GetActiveScene().name);
+
+    // Build Profiles에 들어 있는 스테이지 씬 수
+    public static int TotalStages
+    {
+        get
+        {
+            int count = 0;
+            for (int i = 0; i < SceneManager.sceneCountInBuildSettings; i++)
+                if (ParseStageNumber(System.IO.Path.GetFileNameWithoutExtension(SceneUtility.GetScenePathByBuildIndex(i))) > 0) count++;
+            return count;
+        }
+    }
+
+    public static int ParseStageNumber(string sceneName)
+    {
+        if (sceneName == null || !sceneName.StartsWith("Stage")) return 0;
+        return int.TryParse(sceneName.Substring(5), out int n) ? n : 0;
+    }
+
     // 타이틀 화면으로
     public void GoToTitle()
     {

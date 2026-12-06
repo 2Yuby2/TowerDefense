@@ -39,6 +39,11 @@ public class GameHUD : MonoBehaviour
     Button drawToggleButton, upgradeToggleButton, sellButton, drawButton;
     Text messageText;
     float messageUntil;
+
+    // 보스 체력바 (보스가 있을 때만 위쪽에 보임)
+    RectTransform bossBar, bossFill;
+    Text bossText;
+    int cachedTotalStages = -1;
     Text gameOverTitle, gameOverSub;
 
     // 강화 창의 등급별 한 줄
@@ -186,6 +191,7 @@ public class GameHUD : MonoBehaviour
         Place(messageText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -TopHeight - 40), new Vector2(1000, 50));
         messageText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
 
+        BuildBossBar();
         BuildSummonWindow();
         BuildUpgradeWindow();
         BuildJackpot();
@@ -218,6 +224,55 @@ public class GameHUD : MonoBehaviour
         PlaceRight(speedButton, ref x, 140);
         var (settingsButton, _) = NewButton("SettingsButton", topBar, "설정", GrayBtn, () => settings.Toggle(), 22);
         PlaceRight(settingsButton, ref x, 120);
+    }
+
+    void BuildBossBar()
+    {
+        bossBar = NewPanel("BossBar", root, new Color(0f, 0f, 0f, 0.75f));
+        Place(bossBar, new Vector2(0.5f, 1f), new Vector2(0, -TopHeight - 34), new Vector2(760, 40));
+        bossBar.gameObject.AddComponent<Outline>().effectColor = new Color(1f, 0.35f, 0.3f, 0.9f);
+
+        bossFill = NewPanel("Fill", bossBar, new Color(0.85f, 0.15f, 0.15f));
+        bossFill.anchorMin = Vector2.zero;
+        bossFill.anchorMax = Vector2.one;
+        bossFill.pivot = new Vector2(0f, 0.5f);
+        bossFill.offsetMin = new Vector2(3, 3);
+        bossFill.offsetMax = new Vector2(-3, -3);
+
+        bossText = NewText("Name", bossBar, "", 24, TextAnchor.MiddleCenter);
+        Stretch(bossText.rectTransform);
+        bossText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
+        foreach (var img in bossBar.GetComponentsInChildren<Image>()) img.raycastTarget = false;
+        bossBar.gameObject.SetActive(false);
+    }
+
+    // 가장 큰 보스의 체력을 보여준다
+    void UpdateBossBar()
+    {
+        Enemy boss = null;
+        foreach (Enemy e in Enemy.All)
+            if (e.isBoss && (boss == null || e.maxHp > boss.maxHp)) boss = e;
+
+        bool show = boss != null;
+        bossBar.gameObject.SetActive(show);
+        messageText.rectTransform.anchoredPosition = new Vector2(0, show ? -TopHeight - 95 : -TopHeight - 40);
+        if (!show) return;
+
+        float ratio = Mathf.Clamp01(boss.Hp / boss.maxHp);
+        bossFill.anchorMax = new Vector2(ratio, 1f);
+        bossFill.GetComponent<Image>().color = boss.IsEnraged ? new Color(1f, 0.45f, 0.1f) : new Color(0.85f, 0.15f, 0.15f);
+        SetText(bossText, $"{Loc.T(boss.enemyName)}   {Mathf.CeilToInt(Mathf.Max(0f, boss.Hp))} / {Mathf.CeilToInt(boss.maxHp)}");
+    }
+
+    // 위쪽 바 맨 앞: "스테이지 3/10 · 갈림길" (무한 모드는 이름만)
+    string StageLabel(GameManager gm)
+    {
+        int n = gm.StageNumber;
+        string name = Loc.T(gm.stage.stageName);
+        if (n <= 0) return name;
+        if (cachedTotalStages < 0) cachedTotalStages = GameManager.TotalStages;
+        string label = Loc.F("스테이지 {0}/{1}", n, cachedTotalStages) + " · " + name;
+        return gm.stage.isBossStage ? $"<color=#FF6B5B>{label}</color>" : label;
     }
 
     void PlaceRight(Button b, ref float x, float width)
@@ -478,7 +533,7 @@ public class GameHUD : MonoBehaviour
 
         // 위쪽 바
         SetText(statusText,
-            $"{Loc.T(gm.stage.stageName)}     <color=#FFD54A>{Loc.T("골드")} {gm.Gold}</color>     <color=#FF7070>{(gm.UsesEnemyLimit ? $"{Loc.T("적")} {Enemy.All.Count} / {gm.MaxAliveEnemies}" : $"{Loc.T("목숨")} {gm.Lives}")}</color>     {Loc.T("웨이브")} {spawner.CurrentWave}" + (spawner.IsEndless ? "" : $" / {spawner.TotalWaves}"));
+            $"{StageLabel(gm)}     <color=#FFD54A>{Loc.T("골드")} {gm.Gold}</color>     <color=#FF7070>{(gm.UsesEnemyLimit ? $"{Loc.T("적")} {Enemy.All.Count} / {gm.MaxAliveEnemies}" : $"{Loc.T("목숨")} {gm.Lives}")}</color>     {Loc.T("웨이브")} {spawner.CurrentWave}" + (spawner.IsEndless ? "" : $" / {spawner.TotalWaves}"));
 
         bool counting = spawner.IsCountingDown && !gm.IsOver;
         waveButton.interactable = counting;
@@ -557,6 +612,8 @@ public class GameHUD : MonoBehaviour
                 }
             }
         }
+
+        UpdateBossBar();
 
         // 알림 메시지 (끝날 때 서서히 사라짐)
         float left = messageUntil - Time.unscaledTime;

@@ -1,13 +1,25 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 // StageData에 적힌 웨이브대로 적을 내보낸다.
 // 게임 시작 때와 웨이브를 막을 때마다 카운트다운 후 다음 웨이브가 자동으로 시작된다.
+// 입구(길)가 여러 개면 적을 번갈아 가며 각 입구로 내보낸다.
 public class WaveSpawner : MonoBehaviour
 {
     public static WaveSpawner Instance { get; private set; }
 
-    public EnemyPath path;
+    public EnemyPath path;                                     // 첫 번째 길
+    public List<EnemyPath> extraPaths = new List<EnemyPath>(); // 입구가 더 있으면 여기에
+
+    public IEnumerable<EnemyPath> AllPaths
+    {
+        get
+        {
+            yield return path;
+            foreach (EnemyPath p in extraPaths) if (p != null) yield return p;
+        }
+    }
     public float timeBetweenWaves = 5f;   // 다음 웨이브까지 기다리는 시간(초)
 
     public int CurrentWave { get; private set; }   // 지금까지 시작한 웨이브 수 (0 = 아직 시작 안 함)
@@ -21,6 +33,7 @@ public class WaveSpawner : MonoBehaviour
         !IsWaveRunning && CurrentWave < TotalWaves && !GameManager.Instance.IsOver;
 
     int aliveCount;
+    int nextPathIndex;   // 다음 적이 나올 입구
 
     void OnDestroy()
     {
@@ -107,10 +120,37 @@ public class WaveSpawner : MonoBehaviour
             Debug.LogWarning("SpawnGroup에 적 프리팹이 비어 있어요");
             return;
         }
-        Enemy enemy = Instantiate(prefab, path.GetPoint(0), Quaternion.identity);
-        enemy.maxHp *= hpMultiplier;   // Init 전에 바꿔야 체력이 가득 찬 채로 시작한다
-        enemy.Init(path);
+        // 입구를 번갈아 가며
+        var paths = new List<EnemyPath>(AllPaths);
+        EnemyPath p = paths[nextPathIndex % paths.Count];
+        nextPathIndex++;
+
+        float scale = hpMultiplier * GameManager.Instance.stage.enemyHpMultiplier;
+        Enemy enemy = Instantiate(prefab, p.GetPoint(0), Quaternion.identity);
+        enemy.Init(p, scale);
+        Track(enemy);
+        if (enemy.isBoss) AnnounceBoss(enemy);
+    }
+
+    // 길 중간에서 적을 내보낸다 (분열한 적, 보스가 부른 졸개). 이 적들도 웨이브가 끝나려면 다 잡아야 한다
+    public Enemy SpawnAt(Enemy prefab, EnemyPath p, int nextPoint, Vector3 position, float travelled, float hpScale)
+    {
+        Enemy enemy = Instantiate(prefab, position, Quaternion.identity);
+        enemy.InitAt(p, nextPoint, position, travelled, hpScale);
+        Track(enemy);
+        return enemy;
+    }
+
+    void Track(Enemy enemy)
+    {
         aliveCount++;
         enemy.onRemoved += _ => aliveCount--;
+    }
+
+    void AnnounceBoss(Enemy boss)
+    {
+        GameHUD.ShowBanner(Loc.F("{0} 등장!", Loc.T(boss.enemyName)), Loc.T("보스를 막아내세요!"), new Color(1f, 0.35f, 0.3f));
+        Effects.Shake(0.3f, 0.5f);
+        SoundManager.Play(Sfx.LifeLost);
     }
 }

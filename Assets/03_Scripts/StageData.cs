@@ -10,6 +10,8 @@ public class StageData : ScriptableObject
     public string stageName = "스테이지 1";
     public int startGold = 100;
     public int startLives = 10;
+    public float enemyHpMultiplier = 1f;   // 이 스테이지 적 전체의 체력 배율 (뒤 스테이지일수록 크게)
+    public bool isBossStage;              // 보스 스테이지 (10, 20, 30…)
     public List<Wave> waves = new List<Wave>();   // 무한 모드에서는 안 쓴다
 
     [Header("무한 모드 (켜면 웨이브를 끝없이 자동으로 만든다)")]

@@ -52,6 +52,11 @@ public static class Loc
         { "게임 시작", "Start Game" },
         { "게임 종료", "Quit" },
         { "무한 모드", "Endless Mode" },
+        { "스테이지 선택", "Select Stage" },
+        { "뒤로", "Back" },
+        { "잠김", "Locked" },
+        { "클리어", "Cleared" },
+        { "도전!", "Play!" },
         { "최고 웨이브 {0}", "Best wave {0}" },
         { "웨이브 {0}에서 무너졌어요 (최고 기록 {1})", "Fell on wave {0} (best {1})" },
 
@@ -144,5 +149,23 @@ public static class Loc
         // ── 스테이지 ──
         { "스테이지 1", "Stage 1" },
         { "스테이지 2", "Stage 2" },
+        { "스테이지 {0}/{1}", "Stage {0}/{1}" },
+        { "초원", "Meadow" },
+        { "지그재그 협곡", "Zigzag Canyon" },
+        { "갈림길", "Crossroads" },
+        { "이끼 늪", "Mossy Swamp" },
+        { "뱀 골짜기", "Serpent Valley" },
+        { "바위 언덕", "Rocky Hills" },
+        { "거미 동굴", "Spider Cave" },
+        { "철의 길", "Iron Road" },
+        { "수정 신전", "Crystal Temple" },
+        { "보스: 바위 골렘", "Boss: Rock Golem" },
+
+        // ── 적 / 보스 ──
+        { "보스", "Boss" },
+        { "바위 골렘", "Rock Golem" },
+        { "보스를 막아내세요!", "Stop the boss!" },
+        { "{0}이(가) 분노했어요!", "{0} is enraged!" },
+        { "막힘", "Blocked" },
     };
 }
