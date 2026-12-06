@@ -152,3 +152,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b6749bd293489b04cbf86485ead0e6f7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TowerDefense::BuildSpot
+  highlightAlpha: 0.35

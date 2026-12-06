@@ -106,10 +106,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 535270bd2347dea4081009bd93bd88c5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TowerDefense::Enemy
+  enemyName: "\uC77C\uBC18 \uC801"
   maxHp: 10
   speed: 1.5
+  armor: 0
   goldReward: 5
   damageToBase: 1
+  isBoss: 0
 --- !u!1 &5372498533301622180
 GameObject:
   m_ObjectHideFlags: 0

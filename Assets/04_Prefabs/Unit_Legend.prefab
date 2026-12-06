@@ -199,8 +199,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: TowerDefense::Tower
   towerName: "\uC804\uC124 \uD0C0\uC6CC"
+  attackType: 3
   range: 3.5
   fireRate: 3
   damage: 10
   projectilePrefab: {fileID: 288618695915765101, guid: 68aaa2cbf38fa3d408ea2c6eb84593c4, type: 3}
+  projectileColor: {r: 1, g: 0.6, b: 0.9, a: 1}
   gradeFrame: {fileID: 8252656529648398587}
+  splashRadius: 1.2
+  slowAmount: 0.4
+  slowDuration: 1.5
+  chainCount: 4
+  chainRange: 2
+  chainFalloff: 0.85

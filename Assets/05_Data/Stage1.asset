@@ -38,7 +38,43 @@ MonoBehaviour:
       interval: 0.5
       delayBefore: 0
     - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
-      count: 12
+      count: 10
       interval: 0.7
       delayBefore: 1
+    - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
+      count: 2
+      interval: 2
+      delayBefore: 1
+    clearBonusGold: 40
+  - groups:
+    - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
+      count: 4
+      interval: 1.5
+      delayBefore: 0
+    - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
+      count: 12
+      interval: 0.4
+      delayBefore: 1
+    - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
+      count: 10
+      interval: 0.6
+      delayBefore: 1
     clearBonusGold: 50
+  - groups:
+    - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
+      count: 10
+      interval: 0.6
+      delayBefore: 0
+    - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
+      count: 5
+      interval: 1.2
+      delayBefore: 1
+    - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
+      count: 10
+      interval: 0.4
+      delayBefore: 1
+    - enemyPrefab: {fileID: 699040446174757507, guid: c50a060af3450894c82924e4b53a4f08, type: 3}
+      count: 1
+      interval: 1
+      delayBefore: 2
+    clearBonusGold: 0

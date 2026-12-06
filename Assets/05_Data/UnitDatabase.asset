@@ -20,6 +20,7 @@ MonoBehaviour:
     units:
     - {fileID: 4211676549988157250, guid: 29ef86e0ff98b794c92120cbf8991085, type: 3}
     - {fileID: 3241715541276296496, guid: 75d2af011580bf14490a25485fc73012, type: 3}
+    - {fileID: 5059298707836253386, guid: 589f7f72a8adc3a458a82eedc0a9870c, type: 3}
   - gradeName: "\uD76C\uADC0"
     color: {r: 0.2, g: 0.75, b: 1, a: 1}
     weight: 25
@@ -27,6 +28,7 @@ MonoBehaviour:
     units:
     - {fileID: 6481561310272344572, guid: 0cf5a9de570a58b49b9a194430a4cd12, type: 3}
     - {fileID: 5081820848648554311, guid: 4a92e0d62d9f46346a7dafce961ee7a7, type: 3}
+    - {fileID: 1393408479814386161, guid: 8c9f77d3d12bf3e4386e227511bd8b57, type: 3}
   - gradeName: "\uC804\uC124"
     color: {r: 1, g: 0.8, b: 0.1, a: 1}
     weight: 5
