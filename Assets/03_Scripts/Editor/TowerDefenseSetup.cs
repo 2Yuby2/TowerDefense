@@ -15,10 +15,10 @@ public static class TowerDefenseSetup
     const string SceneDir = "Assets/01_Scenes";
     const string TitleScenePath = SceneDir + "/" + GameManager.TitleScene + ".unity";
     const string SceneTemplate = "Assets/Settings/Scenes/URP2DSceneTemplate.unity";
-    const float RoadWidth = 0.8f;   // 길 그림 폭
+    internal const float RoadWidth = 0.8f;   // 길 그림 폭
 
     // ── 판 크기: 칸 크기/개수를 바꾸려면 여기를 고치고 "샘플 씬 다시 만들기" ──
-    const float CellSize = 1.25f;                                // 칸 한 개 크기 (1 = 예전 칸)
+    internal const float CellSize = 1.25f;                               // 칸 한 개 크기 (1 = 예전 칸)
     const int Columns = 15;                                      // 가로 칸 수
     const int Rows = 7;                                          // 세로 칸 수
     const float UnitScale = 0.75f;                               // 유닛 크기 = 칸의 75%
@@ -316,7 +316,21 @@ public static class TowerDefenseSetup
             p.transform.position = points[i];
         }
 
-        // 길 그림 (경유지 사이를 갈색 막대로 채움)
+        // 바닥: Tiles/Grass.png가 있으면 화면 전체에 깐다 (없으면 카메라 배경색)
+        Sprite grassArt = LoadArt(TileArtDir, "Grass");
+        if (grassArt != null)
+        {
+            var ground = new GameObject("Ground").AddComponent<SpriteRenderer>();
+            ground.transform.SetParent(map.transform);
+            ground.transform.position = BoardCenter;
+            ground.sprite = grassArt;
+            ground.drawMode = SpriteDrawMode.Tiled;   // 타일을 반복해서 깐다
+            ground.size = new Vector2(30f, 16f);       // 화면보다 넉넉하게
+            ground.sortingOrder = -20;
+        }
+
+        // 길 그림 (경유지 사이를 막대로 채움). Tiles/Road.png가 있으면 그 그림을 반복해서 깐다
+        Sprite roadArt = LoadArt(TileArtDir, "Road");
         GameObject road = new GameObject("RoadVisual");
         road.transform.SetParent(map.transform);
         int segments = loop ? points.Length : points.Length - 1;
@@ -328,11 +342,21 @@ public static class TowerDefenseSetup
             seg.transform.position = (a + b) / 2f;
             float len = Vector3.Distance(a, b) + RoadWidth;
             bool horizontal = Mathf.Abs(a.y - b.y) < 0.01f;
-            seg.transform.localScale = horizontal ? new Vector3(len, RoadWidth, 1) : new Vector3(RoadWidth, len, 1);
+            Vector2 size = horizontal ? new Vector2(len, RoadWidth) : new Vector2(RoadWidth, len);
             var sr = seg.AddComponent<SpriteRenderer>();
-            sr.sprite = square;
-            sr.color = new Color(0.55f, 0.4f, 0.25f);
             sr.sortingOrder = -10;
+            if (roadArt != null)
+            {
+                sr.sprite = roadArt;
+                sr.drawMode = SpriteDrawMode.Tiled;
+                sr.size = size;
+            }
+            else
+            {
+                seg.transform.localScale = new Vector3(size.x, size.y, 1);
+                sr.sprite = square;
+                sr.color = new Color(0.55f, 0.4f, 0.25f);
+            }
         }
 
         // 기지: 길이 판 밖으로 나가기 직전의 마지막 칸 (고리 길에는 없다)
@@ -344,8 +368,9 @@ public static class TowerDefenseSetup
             baseObj.transform.position = Cell(Mathf.Clamp(last.x, 0, Columns - 1), Mathf.Clamp(last.y, 0, Rows - 1));
             baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
             var baseSr = baseObj.AddComponent<SpriteRenderer>();
-            baseSr.sprite = square;
-            baseSr.color = new Color(0.2f, 0.8f, 0.3f);
+            Sprite baseArt = LoadArt(TileArtDir, "Base");   // Tiles/Base.png가 있으면 그 그림
+            baseSr.sprite = baseArt != null ? baseArt : square;
+            baseSr.color = baseArt != null ? Color.white : new Color(0.2f, 0.8f, 0.3f);
             baseSr.sortingOrder = -5;
         }
 
@@ -473,6 +498,27 @@ public static class TowerDefenseSetup
         return AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/{name}.prefab").GetComponent<T>();
     }
 
+    // ── 직접 그린 그림 ──
+    // Assets/02_Sprites/Units/Unit_Basic.png 처럼 프리팹 이름과 같은 파일이 있으면 그 그림을 쓴다.
+    // 넣을 수 있는 그림 목록은 각 폴더의 README.md 참고.
+    internal const string UnitArtDir = SpriteDir + "/Units";
+    internal const string EnemyArtDir = SpriteDir + "/Enemies";
+    internal const string TileArtDir = SpriteDir + "/Tiles";
+    internal const string EffectArtDir = SpriteDir + "/Effects";
+
+    static Sprite ArtFor(string prefabName)
+    {
+        if (prefabName.StartsWith("Unit_")) return LoadArt(UnitArtDir, prefabName);
+        if (prefabName.StartsWith("Enemy_")) return LoadArt(EnemyArtDir, prefabName);
+        if (prefabName == "Projectile") return LoadArt(EffectArtDir, prefabName);
+        return null;
+    }
+
+    static Sprite LoadArt(string dir, string name)
+    {
+        return AssetDatabase.LoadAssetAtPath<Sprite>($"{dir}/{name}.png");
+    }
+
     // 스프라이트 + 컴포넌트가 붙은 프리팹을 저장한다
     static T SavePrefab<T>(string name, Sprite sprite, Color color, float scale, int sortingOrder,
         System.Action<T> configure) where T : Component
@@ -480,8 +526,10 @@ public static class TowerDefenseSetup
         var go = new GameObject(name);
         go.transform.localScale = new Vector3(scale, scale, 1);
         var sr = go.AddComponent<SpriteRenderer>();
-        sr.sprite = sprite;
-        sr.color = color;
+        // 직접 그린 그림이 있으면 그 그림을 원래 색 그대로 쓴다 (없으면 색 입힌 네모/원)
+        Sprite art = ArtFor(name);
+        sr.sprite = art != null ? art : sprite;
+        sr.color = art != null ? Color.white : color;
         sr.sortingOrder = sortingOrder;
         T comp = go.AddComponent<T>();
         configure?.Invoke(comp);

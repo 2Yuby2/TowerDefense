@@ -79,7 +79,9 @@ public class Enemy : MonoBehaviour
         if (sr == null) return;
         flash = Mathf.Max(0f, flash - Time.deltaTime * 10f);
         Color c = IsSlowed ? Color.Lerp(baseColor, SlowTint, 0.6f) : baseColor;
-        sr.color = Color.Lerp(c, Color.white, flash);
+        // 원래 색이 흰색(직접 그린 그림)이면 하얗게 번쩍여도 티가 안 나서 붉게 번쩍인다
+        Color flashColor = baseColor.grayscale > 0.9f ? new Color(1f, 0.35f, 0.35f) : Color.white;
+        sr.color = Color.Lerp(c, flashColor, flash);
     }
 
     // 방어력을 뺀 실제 데미지를 돌려준다
