@@ -17,6 +17,8 @@ MonoBehaviour:
     color: {r: 0.6, g: 0.6, b: 0.6, a: 1}
     weight: 65
     sellPrice: 15
+    upgradeCost: 20
+    upgradeCostIncrease: 10
     units:
     - {fileID: 4211676549988157250, guid: 29ef86e0ff98b794c92120cbf8991085, type: 3}
     - {fileID: 3241715541276296496, guid: 75d2af011580bf14490a25485fc73012, type: 3}
@@ -25,6 +27,8 @@ MonoBehaviour:
     color: {r: 0.2, g: 0.75, b: 1, a: 1}
     weight: 25
     sellPrice: 40
+    upgradeCost: 30
+    upgradeCostIncrease: 15
     units:
     - {fileID: 6481561310272344572, guid: 0cf5a9de570a58b49b9a194430a4cd12, type: 3}
     - {fileID: 5081820848648554311, guid: 4a92e0d62d9f46346a7dafce961ee7a7, type: 3}
@@ -33,6 +37,8 @@ MonoBehaviour:
     color: {r: 0.7, g: 0.35, b: 1, a: 1}
     weight: 8
     sellPrice: 90
+    upgradeCost: 50
+    upgradeCostIncrease: 25
     units:
     - {fileID: 8414483570997558659, guid: c9a0774a9ceb6ce4d91fb109f75c9880, type: 3}
     - {fileID: 199968757947257194, guid: 0afbe8a67550a6d47a0661498c0f3ce5, type: 3}
@@ -41,6 +47,8 @@ MonoBehaviour:
     color: {r: 1, g: 0.6, b: 0.1, a: 1}
     weight: 2
     sellPrice: 200
+    upgradeCost: 80
+    upgradeCostIncrease: 40
     units:
     - {fileID: 4960820935059478523, guid: 90c935eb87a8250409045ee265d2c4e9, type: 3}
     - {fileID: 5618741777093954250, guid: 8406ae7fa41aa9f45941135a5aa16d98, type: 3}
@@ -48,6 +56,8 @@ MonoBehaviour:
     color: {r: 1, g: 0.25, b: 0.35, a: 1}
     weight: 0
     sellPrice: 500
+    upgradeCost: 120
+    upgradeCostIncrease: 60
     units:
     - {fileID: 8695893392801750187, guid: bb30c4b4874debc4d9380e0b925442be, type: 3}
     - {fileID: 585250097910247347, guid: f7b6ca527d08d0b45ae261686b3b690e, type: 3}

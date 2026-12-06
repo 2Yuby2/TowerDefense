@@ -78,6 +78,23 @@ public class Effects : MonoBehaviour
         p.sr.transform.rotation = Quaternion.Euler(0, 0, angle);
     }
 
+    // 레전드/신화 등장: 고리 여러 겹 + 빛기둥 + 큰 터짐 + 화면 흔들림
+    public static void Jackpot(Vector3 pos, Color color)
+    {
+        Effects fx = Instance;
+        Ring(pos, 0.9f, Color.white, 0.35f);
+        Ring(pos, 1.8f, color, 0.6f);
+        Ring(pos, 2.8f, color, 0.9f);
+        Burst(pos, color, 40, 7f, 0.22f);
+        Burst(pos, Color.white, 16, 4f, 0.12f);
+
+        // 하늘에서 내려오는 빛기둥
+        Color pillar = color; pillar.a = 0.75f;
+        fx.Spawn(Shapes.Square, pos + Vector3.up * 6f, pillar, Vector3.zero, 0.9f,
+                 new Vector3(1.1f, 12f, 1f), new Vector3(0.05f, 12f, 1f), 28);
+        Shake(0.25f, 0.35f);
+    }
+
     // 화면 흔들림 (목숨이 깎일 때)
     public static void Shake(float strength = 0.15f, float duration = 0.2f)
     {

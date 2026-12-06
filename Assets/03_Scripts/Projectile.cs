@@ -49,7 +49,7 @@ public struct AttackInfo
     public AttackInfo(Tower t)
     {
         type = t.attackType;
-        damage = t.damage;
+        damage = t.Damage;
         color = t.projectileColor;
         splashRadius = t.splashRadius;
         slowAmount = t.slowAmount;

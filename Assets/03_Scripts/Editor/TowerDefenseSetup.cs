@@ -12,7 +12,8 @@ public static class TowerDefenseSetup
     const string SpriteDir = "Assets/02_Sprites";
     const string PrefabDir = "Assets/04_Prefabs";
     const string DataDir = "Assets/05_Data";
-    const string ScenePath = "Assets/01_Scenes/Stage1.unity";
+    const string SceneDir = "Assets/01_Scenes";
+    const string TitleScenePath = SceneDir + "/" + GameManager.TitleScene + ".unity";
     const string SceneTemplate = "Assets/Settings/Scenes/URP2DSceneTemplate.unity";
     const float RoadWidth = 0.8f;   // 길 그림 폭
 
@@ -23,11 +24,19 @@ public static class TowerDefenseSetup
     const float UnitScale = 0.75f;                               // 유닛 크기 = 칸의 75%
     static readonly Vector3 BoardCenter = new Vector3(0f, 0.2f); // 위/아래 UI 바를 피해 살짝 위로
 
-    // 적이 지나가는 길: 칸 좌표 (왼쪽 아래 칸 = 0,0). 판 밖(-1, Columns)에서 들어오고 나간다
-    static readonly Vector2[] PathCells =
+    // 적이 지나가는 길: 칸 좌표 (왼쪽 아래 칸 = 0,0). 판 밖(-1, Columns, Rows)에서 들어오고 나간다
+    // 스테이지 1: 왼쪽에서 들어와 오른쪽 기지로
+    static readonly Vector2[] Stage1Path =
     {
         new Vector2(-1, 5), new Vector2(3, 5), new Vector2(3, 1), new Vector2(7, 1),
         new Vector2(7, 5), new Vector2(11, 5), new Vector2(11, 1), new Vector2(Columns, 1),
+    };
+
+    // 스테이지 2: 위에서 들어와 지그재그로 내려갔다 올라가고, 다시 위로 나간다 (길이 더 길고 꺾임이 많다)
+    static readonly Vector2[] Stage2Path =
+    {
+        new Vector2(1, Rows), new Vector2(1, 1), new Vector2(5, 1), new Vector2(5, 5),
+        new Vector2(9, 5), new Vector2(9, 1), new Vector2(13, 1), new Vector2(13, Rows),
     };
 
     static Vector3 Cell(float x, float y) => PlacementGrid.CellToWorld(BoardCenter, Columns, Rows, CellSize, x, y);
@@ -36,7 +45,7 @@ public static class TowerDefenseSetup
     static void SetupFromMenu()
     {
         if (!EditorUtility.DisplayDialog("샘플 씬 만들기",
-                "샘플 스프라이트, 프리팹, Stage1 데이터, Stage1 씬을 새로 만들어 덮어씁니다. 계속할까요?",
+                "샘플 스프라이트, 프리팹, 스테이지 데이터, Title/Stage1/Stage2 씬을 새로 만들어 덮어씁니다. 계속할까요?",
                 "만들기", "취소")) return;
         Setup();
     }
@@ -152,11 +161,11 @@ public static class TowerDefenseSetup
         UnitDatabase db = ScriptableObject.CreateInstance<UnitDatabase>();
         db.grades = new List<UnitGrade>
         {
-            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 65, sellPrice = 15, units = new List<Tower> { basic, rapid, frost } },
-            new UnitGrade { gradeName = "레어", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, units = new List<Tower> { sniper, cannon, lightning } },
-            new UnitGrade { gradeName = "유니크", color = new Color(0.7f, 0.35f, 1f), weight = 8, sellPrice = 90, units = new List<Tower> { steelSniper, mortar, frostMage } },
-            new UnitGrade { gradeName = "레전드", color = new Color(1f, 0.6f, 0.1f), weight = 2, sellPrice = 200, units = new List<Tower> { storm, lava } },
-            new UnitGrade { gradeName = "신화", color = new Color(1f, 0.25f, 0.35f), weight = 0, sellPrice = 500, units = new List<Tower> { thunderGod, doomCannon } },
+            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 65, sellPrice = 15, upgradeCost = 20, upgradeCostIncrease = 10, units = new List<Tower> { basic, rapid, frost } },
+            new UnitGrade { gradeName = "레어", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, upgradeCost = 30, upgradeCostIncrease = 15, units = new List<Tower> { sniper, cannon, lightning } },
+            new UnitGrade { gradeName = "유니크", color = new Color(0.7f, 0.35f, 1f), weight = 8, sellPrice = 90, upgradeCost = 50, upgradeCostIncrease = 25, units = new List<Tower> { steelSniper, mortar, frostMage } },
+            new UnitGrade { gradeName = "레전드", color = new Color(1f, 0.6f, 0.1f), weight = 2, sellPrice = 200, upgradeCost = 80, upgradeCostIncrease = 40, units = new List<Tower> { storm, lava } },
+            new UnitGrade { gradeName = "신화", color = new Color(1f, 0.25f, 0.35f), weight = 0, sellPrice = 500, upgradeCost = 120, upgradeCostIncrease = 60, units = new List<Tower> { thunderGod, doomCannon } },
         };
         string dbPath = DataDir + "/UnitDatabase.asset";
         AssetDatabase.DeleteAsset(dbPath);
@@ -164,12 +173,12 @@ public static class TowerDefenseSetup
 
         BuildSpot spotPrefab = SavePrefab<BuildSpot>("BuildSpot", square, new Color(1f, 1f, 1f, 0.12f), 0.9f, 0, null);
 
-        // ── 3. 스테이지 데이터 (웨이브 5개 샘플, 마지막은 보스) ──
-        StageData stage = ScriptableObject.CreateInstance<StageData>();
-        stage.stageName = "스테이지 1";
-        stage.startGold = 120;
-        stage.startLives = 10;
-        stage.waves = new List<Wave>
+        // ── 3. 스테이지 데이터 ──
+        StageData stage1 = ScriptableObject.CreateInstance<StageData>();
+        stage1.stageName = "스테이지 1";
+        stage1.startGold = 120;
+        stage1.startLives = 10;
+        stage1.waves = new List<Wave>
         {
             new Wave { clearBonusGold = 20, groups = new List<SpawnGroup> {
                 new SpawnGroup { enemyPrefab = enemy, count = 6, interval = 1.2f } } },
@@ -190,24 +199,89 @@ public static class TowerDefenseSetup
                 new SpawnGroup { enemyPrefab = fastEnemy, count = 10, interval = 0.4f, delayBefore = 1f },
                 new SpawnGroup { enemyPrefab = bossEnemy, count = 1, interval = 1f, delayBefore = 2f } } },
         };
-        string stagePath = DataDir + "/Stage1.asset";
-        AssetDatabase.DeleteAsset(stagePath);
-        AssetDatabase.CreateAsset(stage, stagePath);
+        string stage1Path = SaveAsset(stage1, "Stage1");
+
+        // 스테이지 2: 웨이브 7개, 중간(5)과 마지막(7)에 보스
+        StageData stage2 = ScriptableObject.CreateInstance<StageData>();
+        stage2.stageName = "스테이지 2";
+        stage2.startGold = 150;
+        stage2.startLives = 10;
+        stage2.waves = new List<Wave>
+        {
+            new Wave { clearBonusGold = 25, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.9f } } },
+            new Wave { clearBonusGold = 30, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = fastEnemy, count = 12, interval = 0.5f },
+                new SpawnGroup { enemyPrefab = enemy, count = 8, interval = 0.8f, delayBefore = 1f } } },
+            new Wave { clearBonusGold = 40, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 4, interval = 1.5f },
+                new SpawnGroup { enemyPrefab = enemy, count = 12, interval = 0.6f, delayBefore = 1f } } },
+            new Wave { clearBonusGold = 50, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = fastEnemy, count = 16, interval = 0.35f },
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 5, interval = 1.2f, delayBefore = 1f } } },
+            new Wave { clearBonusGold = 80, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = enemy, count = 12, interval = 0.5f },
+                new SpawnGroup { enemyPrefab = bossEnemy, count = 1, interval = 1f, delayBefore = 2f } } },
+            new Wave { clearBonusGold = 60, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 8, interval = 1f },
+                new SpawnGroup { enemyPrefab = fastEnemy, count = 20, interval = 0.3f, delayBefore = 1f } } },
+            new Wave { clearBonusGold = 0, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 6, interval = 1f },
+                new SpawnGroup { enemyPrefab = enemy, count = 15, interval = 0.4f, delayBefore = 1f },
+                new SpawnGroup { enemyPrefab = bossEnemy, count = 2, interval = 4f, delayBefore = 2f } } },
+        };
+        string stage2Path = SaveAsset(stage2, "Stage2");
 
         // ── 4. 씬 ──
-        AssetDatabase.DeleteAsset(ScenePath);
-        AssetDatabase.CopyAsset(SceneTemplate, ScenePath);
-        var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        string scene1 = BuildStageScene("Stage1", stage1Path, dbPath, Stage1Path);
+        string scene2 = BuildStageScene("Stage2", stage2Path, dbPath, Stage2Path);
+        BuildTitleScene(new[] { ("Stage1", stage1Path), ("Stage2", stage2Path) });
+
+        // 빌드 설정에 씬 등록 (첫 번째 씬 = 게임을 켜면 나오는 타이틀)
+        EditorBuildSettings.scenes = new[]
+        {
+            new EditorBuildSettingsScene(TitleScenePath, true),
+            new EditorBuildSettingsScene(scene1, true),
+            new EditorBuildSettingsScene(scene2, true),
+        };
+        PlayerSettings.productName = "TowerDefense";
+
+        AssetDatabase.SaveAssets();
+        EditorSceneManager.OpenScene(TitleScenePath, OpenSceneMode.Single);
+        Debug.Log("[TowerDefenseSetup] 샘플 씬 생성 완료: Title, Stage1, Stage2");
+    }
+
+    static string SaveAsset(Object asset, string name)
+    {
+        string path = $"{DataDir}/{name}.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(asset, path);
+        return path;
+    }
+
+    // 템플릿(카메라 등)을 복사해 빈 씬을 만들고 연다
+    static UnityEngine.SceneManagement.Scene NewSceneFromTemplate(string path)
+    {
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CopyAsset(SceneTemplate, path);
+        return EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+    }
+
+    // 스테이지 씬 하나 만들기: 길, 기지, 배치 격자, 게임 시스템
+    static string BuildStageScene(string sceneName, string stagePath, string dbPath, Vector2[] pathCells)
+    {
+        string scenePath = $"{SceneDir}/{sceneName}.unity";
+        var scene = NewSceneFromTemplate(scenePath);
 
         // 씬을 열면 메모리의 에셋 참조가 끊길 수 있어서 파일에서 다시 불러온다
-        square = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteDir + "/Square.png");
-        spotPrefab = LoadPrefab<BuildSpot>("BuildSpot");
-        stage = AssetDatabase.LoadAssetAtPath<StageData>(stagePath);
-        db = AssetDatabase.LoadAssetAtPath<UnitDatabase>(dbPath);
+        Sprite square = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteDir + "/Square.png");
+        BuildSpot spotPrefab = LoadPrefab<BuildSpot>("BuildSpot");
+        StageData stage = AssetDatabase.LoadAssetAtPath<StageData>(stagePath);
+        UnitDatabase db = AssetDatabase.LoadAssetAtPath<UnitDatabase>(dbPath);
 
-        // 적이 다니는 길 (경유지 P0 → P7)
-        Vector3[] points = new Vector3[PathCells.Length];
-        for (int i = 0; i < points.Length; i++) points[i] = Cell(PathCells[i].x, PathCells[i].y);
+        // 적이 다니는 길 (경유지 P0 → P끝)
+        Vector3[] points = new Vector3[pathCells.Length];
+        for (int i = 0; i < points.Length; i++) points[i] = Cell(pathCells[i].x, pathCells[i].y);
         GameObject map = new GameObject("Map");
         EnemyPath path = new GameObject("EnemyPath").AddComponent<EnemyPath>();
         path.transform.SetParent(map.transform);
@@ -236,10 +310,11 @@ public static class TowerDefenseSetup
             sr.sortingOrder = -10;
         }
 
-        // 기지 (길의 끝)
+        // 기지: 길이 판 밖으로 나가기 직전의 마지막 칸
+        Vector2 last = pathCells[pathCells.Length - 1];
         GameObject baseObj = new GameObject("Base");
         baseObj.transform.SetParent(map.transform);
-        baseObj.transform.position = Cell(Columns - 1, PathCells[PathCells.Length - 1].y);
+        baseObj.transform.position = Cell(Mathf.Clamp(last.x, 0, Columns - 1), Mathf.Clamp(last.y, 0, Rows - 1));
         baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
         var baseSr = baseObj.AddComponent<SpriteRenderer>();
         baseSr.sprite = square;
@@ -274,13 +349,23 @@ public static class TowerDefenseSetup
         systems.AddComponent<GameHUD>();
 
         EditorSceneManager.SaveScene(scene);
+        return scenePath;
+    }
 
-        // 빌드 설정에 씬 등록 (다시 하기 버튼이 씬을 다시 불러올 수 있게)
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-        PlayerSettings.productName = "TowerDefense";
-
-        AssetDatabase.SaveAssets();
-        Debug.Log("[TowerDefenseSetup] 샘플 씬 생성 완료: " + ScenePath);
+    // 타이틀(스테이지 선택) 씬
+    static void BuildTitleScene((string scene, string dataPath)[] stages)
+    {
+        var scene = NewSceneFromTemplate(TitleScenePath);
+        var menu = new GameObject("TitleMenu").AddComponent<TitleMenu>();
+        foreach (var (sceneName, dataPath) in stages)
+        {
+            menu.stages.Add(new TitleMenu.StageEntry
+            {
+                sceneName = sceneName,
+                data = AssetDatabase.LoadAssetAtPath<StageData>(dataPath),
+            });
+        }
+        EditorSceneManager.SaveScene(scene);
     }
 
     // 흰색 사각형/원 그림을 PNG로 만들어 스프라이트로 가져온다

@@ -21,6 +21,11 @@ public class WaveSpawner : MonoBehaviour
 
     int aliveCount;
 
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
     void Awake()
     {
         Instance = this;

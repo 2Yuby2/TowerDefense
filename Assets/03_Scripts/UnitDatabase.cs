@@ -62,5 +62,7 @@ public class UnitGrade
     public Color color = Color.gray;   // 유닛 테두리 색
     public float weight = 70f;          // 뽑힐 확률 비중 (다른 등급과 비교한 상대값)
     public int sellPrice = 15;          // 이 등급 유닛을 팔 때 돌려받는 골드
+    public int upgradeCost = 20;        // 이 등급 강화 첫 가격
+    public int upgradeCostIncrease = 10;   // 강화할 때마다 오르는 가격
     public List<Tower> units = new List<Tower>();
 }

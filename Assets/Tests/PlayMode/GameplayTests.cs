@@ -31,6 +31,24 @@ public class GameplayTests
         Time.timeScale = 1f;
     }
 
+    // 전체 게임 테스트가 승리/패배하면 Stage1 기록이 저장되므로, 테스트 전 기록으로 되돌린다
+    bool savedCleared;
+    int savedBestWave;
+
+    [OneTimeSetUp]
+    public void BackupRecords()
+    {
+        savedCleared = StageRecords.IsCleared("Stage1");
+        savedBestWave = StageRecords.BestWave("Stage1");
+    }
+
+    [OneTimeTearDown]
+    public void RestoreRecords()
+    {
+        StageRecords.Clear("Stage1");
+        StageRecords.Save("Stage1", savedBestWave, savedCleared);
+    }
+
     List<BuildSpot> Occupied()
     {
         var list = new List<BuildSpot>();
@@ -446,5 +464,131 @@ public class GameplayTests
 
         Assert.AreEqual(GameState.Lose, gm.State);
         Assert.AreEqual(0, gm.Lives);
+    }
+
+    // ── 등급 강화 ──
+
+    [UnityTest]
+    public IEnumerator Upgrade_SpendsGold_AndRaisesDamageOfThatGradeOnly()
+    {
+        BuildSpot common = FirstEmpty();
+        PlaceUnit(common, 0);
+        BuildSpot rare = FirstEmpty();
+        PlaceUnit(rare, 1);
+        yield return null;
+
+        float commonBase = common.CurrentTower.damage;
+        float rareBase = rare.CurrentTower.damage;
+        int gold = gm.Gold;
+        int cost = summoner.UpgradeCost(0);
+
+        Assert.IsTrue(summoner.Upgrade(0));
+        Assert.AreEqual(gold - cost, gm.Gold);
+        Assert.AreEqual(1, summoner.UpgradeLevel(0));
+        Assert.Greater(summoner.UpgradeCost(0), cost);   // 다음 강화는 더 비싸다
+        Assert.AreEqual(commonBase * (1f + summoner.upgradeDamagePerLevel), common.CurrentTower.Damage, 0.001f);
+        Assert.AreEqual(rareBase, rare.CurrentTower.Damage, 0.001f);
+        Assert.AreEqual(common.CurrentTower.Damage, new AttackInfo(common.CurrentTower).damage, 0.001f);
+
+        // 강화 후에 새로 놓은 같은 등급 유닛도 강해진다
+        BuildSpot later = FirstEmpty();
+        PlaceUnit(later, 0);
+        Assert.AreEqual(later.CurrentTower.damage * (1f + summoner.upgradeDamagePerLevel), later.CurrentTower.Damage, 0.001f);
+    }
+
+    [UnityTest]
+    public IEnumerator Upgrade_WithoutGold_OrAtMax_DoesNothing()
+    {
+        yield return null;
+        gm.TrySpendGold(gm.Gold);   // 골드 0
+        Assert.IsFalse(summoner.Upgrade(0));
+        Assert.AreEqual(0, summoner.UpgradeLevel(0));
+
+        gm.AddGold(100000);
+        for (int i = 0; i < summoner.maxUpgradeLevel; i++) Assert.IsTrue(summoner.Upgrade(0));
+        int gold = gm.Gold;
+        Assert.IsTrue(summoner.IsMaxUpgrade(0));
+        Assert.IsFalse(summoner.Upgrade(0));
+        Assert.AreEqual(gold, gm.Gold);
+    }
+
+    [UnityTest]
+    public IEnumerator UpgradeWindow_And_DrawWindow_OpenOneAtATime()
+    {
+        yield return null;
+        GameHUD.DrawWindowOpen = true;
+        GameHUD.UpgradeWindowOpen = true;
+        Assert.IsFalse(GameHUD.DrawWindowOpen);
+        GameHUD.DrawWindowOpen = true;
+        Assert.IsFalse(GameHUD.UpgradeWindowOpen);
+        GameHUD.DrawWindowOpen = false;
+    }
+
+    // ── 레전드 이상 연출 ──
+
+    [UnityTest]
+    public IEnumerator Merge_IntoLegend_ShowsJackpot_ButNormalMergeDoesNot()
+    {
+        BuildSpot a = FirstEmpty();
+        PlaceUnit(a, 0);
+        BuildSpot b = FirstEmpty();
+        PlaceUnit(b, 0);
+        yield return null;
+        summoner.DropOn(a, b);
+        Assert.IsFalse(GameHUD.JackpotShowing);
+
+        int legend = summoner.jackpotGrade;
+        BuildSpot c = FirstEmpty();
+        PlaceUnit(c, legend - 1);
+        BuildSpot d = FirstEmpty();
+        PlaceUnit(d, legend - 1);
+        summoner.DropOn(c, d);
+        Assert.AreEqual(legend, d.CurrentTower.Grade);
+        Assert.IsTrue(GameHUD.JackpotShowing);
+
+        yield return new WaitForSecondsRealtime(2.6f);   // 연출은 잠깐 뒤에 사라진다
+        Assert.IsFalse(GameHUD.JackpotShowing);
+    }
+
+    // ── 타이틀 / 스테이지 선택 ──
+
+    [UnityTest]
+    public IEnumerator Title_ListsStages_AndLoadsStage2()
+    {
+        gm.GoToTitle();
+        yield return null;
+        yield return null;
+
+        var menu = Object.FindAnyObjectByType<TitleMenu>();
+        Assert.IsNotNull(menu);
+        Assert.IsNull(GameManager.Instance);
+        Assert.GreaterOrEqual(menu.stages.Count, 2);
+
+        menu.ShowStageSelect(true);
+        Assert.IsTrue(menu.StageSelectOpen);
+
+        menu.LoadStage("Stage2");
+        yield return null;
+        yield return null;
+        Assert.IsNotNull(GameManager.Instance);
+        Assert.AreEqual("스테이지 2", GameManager.Instance.stage.stageName);
+        Assert.Greater(BuildSpot.All.Count, 40);
+        Assert.IsTrue(GameManager.Instance.stage.waves[GameManager.Instance.stage.waves.Count - 1]
+            .groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss));
+    }
+
+    [Test]
+    public void StageRecords_KeepBestWave_AndClear()
+    {
+        const string scene = "TestOnlyScene";
+        StageRecords.Clear(scene);
+        StageRecords.Save(scene, 3, false);
+        StageRecords.Save(scene, 2, false);   // 더 낮은 기록은 무시
+        Assert.AreEqual(3, StageRecords.BestWave(scene));
+        Assert.IsFalse(StageRecords.IsCleared(scene));
+        StageRecords.Save(scene, 5, true);
+        Assert.IsTrue(StageRecords.IsCleared(scene));
+        StageRecords.Clear(scene);
+        Assert.AreEqual(0, StageRecords.BestWave(scene));
     }
 }

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum Sfx { Shoot, Boom, Zap, Freeze, EnemyDie, Draw, Merge, Sell, Drop, LifeLost, WaveStart, Win, Lose, Click }
+public enum Sfx { Shoot, Boom, Zap, Freeze, EnemyDie, Draw, Merge, Sell, Drop, LifeLost, WaveStart, Win, Lose, Click, Upgrade, Jackpot }
 
 // 효과음과 배경음. 소리 파일 없이 코드로 파형을 만들어 재생한다.
 // 처음 쓰일 때 씬에 자동으로 생긴다. 켜기/끄기 설정은 저장된다.
@@ -144,6 +144,21 @@ public class SoundManager : MonoBehaviour
                                     new Note(0.0f, 0.3f, 392, 392, Osc.Triangle, 0.6f),
                                     new Note(0.3f, 0.3f, 330, 330, Osc.Triangle, 0.6f),
                                     new Note(0.6f, 0.7f, 262, 200, Osc.Triangle, 0.6f));
+            case Sfx.Upgrade:   return Render("upgrade",
+                                    new Note(0.00f, 0.12f, 440, 880, Osc.Square, 0.4f),
+                                    new Note(0.10f, 0.20f, 880, 1320, Osc.Triangle, 0.5f));
+            case Sfx.Jackpot:   return Render("jackpot",
+                                    new Note(0.00f, 0.25f, 120, 60, Osc.Noise, 0.5f),          // 쾅
+                                    new Note(0.00f, 0.30f, 130, 65, Osc.Sine, 0.8f),
+                                    new Note(0.10f, 0.10f, 523, 523, Osc.Square, 0.4f),        // 도미솔도 미솔
+                                    new Note(0.18f, 0.10f, 659, 659, Osc.Square, 0.4f),
+                                    new Note(0.26f, 0.10f, 784, 784, Osc.Square, 0.4f),
+                                    new Note(0.34f, 0.10f, 1047, 1047, Osc.Square, 0.45f),
+                                    new Note(0.42f, 0.10f, 1319, 1319, Osc.Square, 0.45f),
+                                    new Note(0.50f, 0.90f, 1568, 1568, Osc.Square, 0.5f),
+                                    new Note(0.50f, 0.90f, 1047, 1047, Osc.Triangle, 0.5f),
+                                    new Note(0.55f, 0.60f, 4000, 6000, Osc.Triangle, 0.15f),  // 반짝
+                                    new Note(0.75f, 0.50f, 5000, 7000, Osc.Triangle, 0.12f));
             default:            return Render("click", new Note(0, 0.04f, 1000, 800, Osc.Square, 0.3f));
         }
     }

@@ -1,41 +1,58 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using static UIKit;
 
-// 게임 화면 UI: 위쪽 바(골드/목숨/웨이브/소리/배속), 아래쪽 바(뽑기/선택한 유닛/판매),
-// 뽑기 창, 알림 메시지, 승리/패배 창, 떠오르는 데미지 숫자.
+// 게임 화면 UI: 위쪽 바(골드/목숨/웨이브/소리/배속/나가기), 아래쪽 바(뽑기/강화/선택한 유닛/판매),
+// 뽑기 창, 강화 창, 알림 메시지, 레전드 이상 등장 연출, 승리/패배 창, 떠오르는 데미지 숫자.
 // 씬에 따로 UI를 만들 필요 없이 이 컴포넌트가 실행될 때 코드로 전부 만든다.
 public class GameHUD : MonoBehaviour
 {
     public static GameHUD Instance { get; private set; }
-    public static bool DrawWindowOpen { get; set; }
 
-    // ── 크기와 색 (기준 해상도 1920x1080) ──
+    // 뽑기 창과 강화 창은 하나만 열린다
+    static bool drawOpen, upgradeOpen;
+    public static bool DrawWindowOpen
+    {
+        get => drawOpen;
+        set { drawOpen = value; if (value) upgradeOpen = false; }
+    }
+    public static bool UpgradeWindowOpen
+    {
+        get => upgradeOpen;
+        set { upgradeOpen = value; if (value) drawOpen = false; }
+    }
+
+    // ── 크기 (기준 해상도 1920x1080) ──
     const float TopHeight = 64f;
     const float BottomHeight = 100f;
-    static readonly Color PanelColor = new Color(0.08f, 0.09f, 0.12f, 0.92f);
-    static readonly Color WindowColor = new Color(0.11f, 0.12f, 0.16f, 0.97f);
-    static readonly Color BlueBtn = new Color(0.25f, 0.5f, 0.95f);
-    static readonly Color GrayBtn = new Color(0.3f, 0.33f, 0.4f);
-    static readonly Color RedBtn = new Color(0.85f, 0.3f, 0.3f);
-    static readonly Color GreenBtn = new Color(0.25f, 0.68f, 0.4f);
-    static readonly Color OrangeBtn = new Color(0.95f, 0.6f, 0.2f);
 
     static string pendingMessage;   // Instance가 생기기 전에 온 메시지
 
-    Font font;
     RectTransform root, floatLayer;
-    RectTransform topBar, bottomBar, summonWindow, gameOverPanel;
+    RectTransform topBar, bottomBar, summonWindow, upgradeWindow, gameOverPanel;
 
     Text statusText, waveButtonText, speedButtonText, sfxButtonText, musicButtonText;
     Button waveButton, speedButton, sfxButton, musicButton;
-    Text drawToggleText, infoText, sellButtonText, resultText, drawButtonText;
-    Button drawToggleButton, sellButton, drawButton;
+    Text drawToggleText, upgradeToggleText, infoText, sellButtonText, resultText, drawButtonText;
+    Button drawToggleButton, upgradeToggleButton, sellButton, drawButton;
     Text messageText;
     float messageUntil;
     Text gameOverTitle, gameOverSub;
+
+    // 강화 창의 등급별 한 줄
+    class UpgradeRow { public Text level; public Button button; public Text buttonText; }
+    readonly List<UpgradeRow> upgradeRows = new List<UpgradeRow>();
+
+    // 레전드 이상 등장 연출
+    const float JackpotTime = 2.4f;
+    Image flash;
+    RectTransform jackpotRoot;
+    CanvasGroup jackpotGroup;
+    Text jackpotTitle, jackpotSub;
+    Image jackpotLineTop, jackpotLineBottom;
+    Color jackpotColor;
+    float jackpotStart = -100f;
 
     // 떠오르는 글자
     class FloatItem { public Text text; public Vector3 world; public float age; }
@@ -56,6 +73,24 @@ public class GameHUD : MonoBehaviour
         Instance.messageUntil = Time.unscaledTime + 2f;
     }
 
+    // 레전드/신화가 나왔을 때 화면 가운데 큰 글자와 번쩍임
+    public static void ShowJackpot(string gradeName, string unitName, Color color)
+    {
+        if (Instance == null) return;
+        GameHUD h = Instance;
+        h.jackpotColor = color;
+        h.jackpotStart = Time.unscaledTime;
+        h.jackpotTitle.text = $"★ {gradeName} ★";
+        h.jackpotSub.text = $"{unitName} 등장!";
+        h.jackpotLineTop.color = color;
+        h.jackpotLineBottom.color = color;
+        h.jackpotRoot.gameObject.SetActive(true);
+        h.flash.gameObject.SetActive(true);
+        h.UpdateJackpot();
+    }
+
+    public static bool JackpotShowing => Instance != null && Instance.jackpotRoot.gameObject.activeSelf;
+
     // 마우스가 UI 위에 있는지 (UI를 누를 때 뒤의 맵이 같이 클릭되지 않게)
     public static bool IsOverHUD(Vector2 screenPos)
     {
@@ -63,6 +98,7 @@ public class GameHUD : MonoBehaviour
         return Instance.Contains(Instance.topBar, screenPos)
             || Instance.Contains(Instance.bottomBar, screenPos)
             || Instance.Contains(Instance.summonWindow, screenPos)
+            || Instance.Contains(Instance.upgradeWindow, screenPos)
             || Instance.Contains(Instance.gameOverPanel, screenPos);
     }
 
@@ -103,9 +139,8 @@ public class GameHUD : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        DrawWindowOpen = false;
+        drawOpen = upgradeOpen = false;
         cam = Camera.main;
-        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         BuildUI();
         EnsureEventSystem();
 
@@ -115,6 +150,7 @@ public class GameHUD : MonoBehaviour
     void Start()
     {
         BuildSummonRows();
+        BuildUpgradeRows();
         SoundManager.StartMusic();
     }
 
@@ -123,27 +159,9 @@ public class GameHUD : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    static void EnsureEventSystem()
-    {
-        if (EventSystem.current != null || FindAnyObjectByType<EventSystem>() != null) return;
-        var es = new GameObject("EventSystem");
-        es.AddComponent<EventSystem>();
-        es.AddComponent<InputSystemUIInputModule>();
-    }
-
     void BuildUI()
     {
-        var canvasGo = new GameObject("HUD Canvas");
-        canvasGo.transform.SetParent(transform, false);
-        var canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 10;
-        var scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920, 1080);
-        scaler.matchWidthOrHeight = 0.5f;
-        canvasGo.AddComponent<GraphicRaycaster>();
-        root = canvasGo.GetComponent<RectTransform>();
+        root = NewCanvas("HUD Canvas", transform, 10);
 
         // 데미지 숫자는 다른 UI 뒤에
         floatLayer = NewRect("Floats", root);
@@ -157,6 +175,8 @@ public class GameHUD : MonoBehaviour
         messageText.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
 
         BuildSummonWindow();
+        BuildUpgradeWindow();
+        BuildJackpot();
         BuildGameOverPanel();
     }
 
@@ -173,10 +193,12 @@ public class GameHUD : MonoBehaviour
         statusText.supportRichText = true;
         var st = statusText.rectTransform;
         st.anchorMin = new Vector2(0, 0); st.anchorMax = new Vector2(1, 1);
-        st.offsetMin = new Vector2(24, 0); st.offsetMax = new Vector2(-900, 0);
+        st.offsetMin = new Vector2(24, 0); st.offsetMax = new Vector2(-1020, 0);
 
-        // 오른쪽부터 차례로: 웨이브 버튼, 배속, 배경음, 효과음
+        // 오른쪽부터 차례로: 나가기, 웨이브 버튼, 배속, 배경음, 효과음
         float x = -16f;
+        var (exit, _) = NewButton("ExitButton", topBar, "나가기", DarkBtn, () => GameManager.Instance.GoToTitle(), 22);
+        PlaceRight(exit, ref x, 110);
         (waveButton, waveButtonText) = NewButton("WaveButton", topBar, "", OrangeBtn, () => WaveSpawner.Instance.StartNextWave(), 24);
         PlaceRight(waveButton, ref x, 330);
         (speedButton, speedButtonText) = NewButton("SpeedButton", topBar, "", GrayBtn, () => GameManager.Instance.ToggleSpeed(), 24);
@@ -208,11 +230,11 @@ public class GameHUD : MonoBehaviour
 
         (drawToggleButton, drawToggleText) = NewButton("DrawToggle", bottomBar, "유닛 뽑기", BlueBtn,
             () => { DrawWindowOpen = !DrawWindowOpen; SoundManager.Play(Sfx.Click); }, 30);
-        var dt = (RectTransform)drawToggleButton.transform;
-        dt.anchorMin = dt.anchorMax = new Vector2(0, 0.5f);
-        dt.pivot = new Vector2(0, 0.5f);
-        dt.sizeDelta = new Vector2(280, BottomHeight - 24);
-        dt.anchoredPosition = new Vector2(16, 0);
+        PlaceLeft((RectTransform)drawToggleButton.transform, 16, 280);
+
+        (upgradeToggleButton, upgradeToggleText) = NewButton("UpgradeToggle", bottomBar, "등급 강화", PurpleBtn,
+            () => { UpgradeWindowOpen = !UpgradeWindowOpen; SoundManager.Play(Sfx.Click); }, 28);
+        PlaceLeft((RectTransform)upgradeToggleButton.transform, 16 + 280 + 12, 210);
 
         (sellButton, sellButtonText) = NewButton("Sell", bottomBar, "판매", RedBtn, () => UnitSummoner.Instance.SellSelected(), 28);
         var sb = (RectTransform)sellButton.transform;
@@ -225,7 +247,15 @@ public class GameHUD : MonoBehaviour
         infoText.supportRichText = true;
         var it = infoText.rectTransform;
         it.anchorMin = new Vector2(0, 0); it.anchorMax = new Vector2(1, 1);
-        it.offsetMin = new Vector2(320, 0); it.offsetMax = new Vector2(-300, 0);
+        it.offsetMin = new Vector2(16 + 280 + 12 + 210 + 30, 0); it.offsetMax = new Vector2(-300, 0);
+    }
+
+    void PlaceLeft(RectTransform rt, float x, float width)
+    {
+        rt.anchorMin = rt.anchorMax = new Vector2(0, 0.5f);
+        rt.pivot = new Vector2(0, 0.5f);
+        rt.sizeDelta = new Vector2(width, BottomHeight - 24);
+        rt.anchoredPosition = new Vector2(x, 0);
     }
 
     RectTransform summonRows;
@@ -283,21 +313,130 @@ public class GameHUD : MonoBehaviour
         }
     }
 
+    RectTransform upgradeRowsRoot;
+
+    void BuildUpgradeWindow()
+    {
+        upgradeWindow = NewPanel("UpgradeWindow", root, WindowColor);
+        Place(upgradeWindow, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820, 560));
+        upgradeWindow.gameObject.AddComponent<Outline>().effectColor = new Color(1, 1, 1, 0.15f);
+
+        var title = NewText("Title", upgradeWindow, "등급 강화", 36, TextAnchor.MiddleCenter);
+        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -36), new Vector2(600, 50));
+        var sub = NewText("Sub", upgradeWindow, "강화하면 그 등급 유닛 전체의 공격력이 올라가요", 22, TextAnchor.MiddleCenter);
+        sub.color = new Color(0.75f, 0.75f, 0.8f);
+        Place(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -78), new Vector2(700, 30));
+
+        var (close, _) = NewButton("Close", upgradeWindow, "X", GrayBtn, () => UpgradeWindowOpen = false, 26);
+        Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(-34, -34), new Vector2(48, 48));
+
+        upgradeRowsRoot = NewRect("Rows", upgradeWindow);
+        upgradeRowsRoot.anchorMin = new Vector2(0, 1); upgradeRowsRoot.anchorMax = new Vector2(1, 1);
+        upgradeRowsRoot.pivot = new Vector2(0.5f, 1);
+        upgradeRowsRoot.sizeDelta = new Vector2(-80, 400);
+        upgradeRowsRoot.anchoredPosition = new Vector2(0, -120);
+    }
+
+    void BuildUpgradeRows()
+    {
+        UnitDatabase db = UnitSummoner.Instance != null ? UnitSummoner.Instance.database : null;
+        if (db == null) return;
+        const float rowHeight = 80f;
+        for (int i = 0; i < db.GradeCount; i++)
+        {
+            int grade = i;   // 버튼 클릭 때 쓸 값 (반복 변수를 그대로 쓰면 마지막 값만 남는다)
+            float y = -i * rowHeight;
+            UnitGrade g = db.grades[i];
+
+            var name = NewText("Grade" + i, upgradeRowsRoot, g.gradeName, 30, TextAnchor.MiddleLeft);
+            name.color = g.color;
+            name.fontStyle = FontStyle.Bold;
+            var nr = name.rectTransform;
+            nr.anchorMin = nr.anchorMax = new Vector2(0, 1); nr.pivot = new Vector2(0, 1);
+            nr.sizeDelta = new Vector2(160, rowHeight - 12); nr.anchoredPosition = new Vector2(0, y);
+
+            var level = NewText("Level" + i, upgradeRowsRoot, "", 26, TextAnchor.MiddleLeft);
+            level.supportRichText = true;
+            var lr = level.rectTransform;
+            lr.anchorMin = lr.anchorMax = new Vector2(0, 1); lr.pivot = new Vector2(0, 1);
+            lr.sizeDelta = new Vector2(320, rowHeight - 12); lr.anchoredPosition = new Vector2(170, y);
+
+            var (btn, label) = NewButton("Upgrade" + i, upgradeRowsRoot, "", PurpleBtn, () => UnitSummoner.Instance.Upgrade(grade), 26);
+            var br = (RectTransform)btn.transform;
+            br.anchorMin = br.anchorMax = new Vector2(1, 1); br.pivot = new Vector2(1, 1);
+            br.sizeDelta = new Vector2(230, rowHeight - 16); br.anchoredPosition = new Vector2(0, y - 2);
+
+            upgradeRows.Add(new UpgradeRow { level = level, button = btn, buttonText = label });
+        }
+    }
+
+    void BuildJackpot()
+    {
+        // 화면 전체가 등급 색으로 번쩍
+        flash = NewPanel("JackpotFlash", root, Color.clear).GetComponent<Image>();
+        flash.raycastTarget = false;
+        Stretch(flash.rectTransform);
+        flash.gameObject.SetActive(false);
+
+        // 가운데를 가로지르는 띠 + 큰 글자
+        jackpotRoot = NewRect("Jackpot", root);
+        jackpotRoot.anchorMin = new Vector2(0, 0.5f); jackpotRoot.anchorMax = new Vector2(1, 0.5f);
+        jackpotRoot.pivot = new Vector2(0.5f, 0.5f);
+        jackpotRoot.sizeDelta = new Vector2(0, 240);
+        jackpotRoot.anchoredPosition = new Vector2(0, 60);
+        jackpotGroup = jackpotRoot.gameObject.AddComponent<CanvasGroup>();
+        jackpotGroup.blocksRaycasts = false;
+        jackpotGroup.interactable = false;
+
+        var band = NewPanel("Band", jackpotRoot, new Color(0, 0, 0, 0.7f)).GetComponent<Image>();
+        band.raycastTarget = false;
+        Stretch(band.rectTransform);
+        jackpotLineTop = MakeLine("LineTop", 1f);
+        jackpotLineBottom = MakeLine("LineBottom", 0f);
+
+        jackpotTitle = NewText("Title", jackpotRoot, "", 100, TextAnchor.MiddleCenter);
+        jackpotTitle.fontStyle = FontStyle.Bold;
+        Place(jackpotTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 28), new Vector2(1200, 130));
+        var o = jackpotTitle.gameObject.AddComponent<Outline>();
+        o.effectColor = new Color(0, 0, 0, 0.9f);
+        o.effectDistance = new Vector2(3, -3);
+
+        jackpotSub = NewText("Sub", jackpotRoot, "", 40, TextAnchor.MiddleCenter);
+        Place(jackpotSub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1200, 60));
+        jackpotSub.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.9f);
+
+        jackpotRoot.gameObject.SetActive(false);
+    }
+
+    Image MakeLine(string name, float anchorY)
+    {
+        RectTransform rt = NewPanel(name, jackpotRoot, Color.white);
+        rt.anchorMin = new Vector2(0, anchorY); rt.anchorMax = new Vector2(1, anchorY);
+        rt.pivot = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = new Vector2(0, 6);
+        rt.anchoredPosition = Vector2.zero;
+        var img = rt.GetComponent<Image>();
+        img.raycastTarget = false;
+        return img;
+    }
+
     void BuildGameOverPanel()
     {
         gameOverPanel = NewPanel("GameOver", root, new Color(0, 0, 0, 0.6f));
         Stretch(gameOverPanel);
 
         var box = NewPanel("Box", gameOverPanel, WindowColor);
-        Place(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520, 320));
+        Place(box, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(620, 320));
 
         gameOverTitle = NewText("Title", box, "", 60, TextAnchor.MiddleCenter);
-        Place(gameOverTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(480, 80));
+        Place(gameOverTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(580, 80));
         gameOverSub = NewText("Sub", box, "", 26, TextAnchor.MiddleCenter);
-        Place(gameOverSub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(480, 40));
+        Place(gameOverSub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(580, 40));
 
-        var (retry, _) = NewButton("Retry", box, "다시 하기", GreenBtn, () => GameManager.Instance.Restart(), 32);
-        Place((RectTransform)retry.transform, new Vector2(0.5f, 0f), new Vector2(0, 70), new Vector2(280, 76));
+        var (retry, _) = NewButton("Retry", box, "다시 하기", GreenBtn, () => GameManager.Instance.Restart(), 30);
+        Place((RectTransform)retry.transform, new Vector2(0.5f, 0f), new Vector2(-145, 70), new Vector2(260, 76));
+        var (toTitle, _) = NewButton("ToTitle", box, "스테이지 선택", GrayBtn, () => GameManager.Instance.GoToTitle(), 30);
+        Place((RectTransform)toTitle.transform, new Vector2(0.5f, 0f), new Vector2(145, 70), new Vector2(260, 76));
         gameOverPanel.gameObject.SetActive(false);
     }
 
@@ -325,13 +464,15 @@ public class GameHUD : MonoBehaviour
         speedButton.image.color = gm.IsFast ? OrangeBtn : GrayBtn;
 
         SetText(sfxButtonText, SoundManager.SfxOn ? "효과음 켬" : "효과음 끔");
-        sfxButton.image.color = SoundManager.SfxOn ? GrayBtn : new Color(0.2f, 0.2f, 0.22f);
+        sfxButton.image.color = SoundManager.SfxOn ? GrayBtn : DarkBtn;
         SetText(musicButtonText, SoundManager.MusicOn ? "배경음 켬" : "배경음 끔");
-        musicButton.image.color = SoundManager.MusicOn ? GrayBtn : new Color(0.2f, 0.2f, 0.22f);
+        musicButton.image.color = SoundManager.MusicOn ? GrayBtn : DarkBtn;
 
         // 아래쪽 바
         drawToggleButton.interactable = !gm.IsOver;
         SetText(drawToggleText, DrawWindowOpen ? "뽑기 창 닫기" : $"유닛 뽑기 ({summoner.CurrentDrawCost}G)");
+        upgradeToggleButton.interactable = !gm.IsOver;
+        SetText(upgradeToggleText, UpgradeWindowOpen ? "강화 창 닫기" : "등급 강화");
 
         UnitDatabase db = summoner.database;
         BuildSpot sel = summoner.SelectedSpot;
@@ -339,9 +480,11 @@ public class GameHUD : MonoBehaviour
         {
             Tower t = sel.CurrentTower;
             UnitGrade g = db.grades[t.Grade];
+            int lv = summoner.UpgradeLevel(t.Grade);
+            string bonus = lv > 0 ? $" <color=#C9A2FF>(강화 +{summoner.upgradeDamagePerLevel * lv * 100f:0}%)</color>" : "";
             SetText(infoText,
-                $"<color=#{ColorUtility.ToHtmlStringRGB(g.color)}>[{g.gradeName}]</color> <b>{t.towerName}</b>  ·  {t.AttackDescription}\n" +
-                $"<size=22>공격력 {t.damage}   공속 {t.fireRate}/초   사거리 {t.range}</size>");
+                $"<color=#{Hex(g.color)}>[{g.gradeName}]</color> <b>{t.towerName}</b>  ·  {t.AttackDescription}\n" +
+                $"<size=22>공격력 {t.Damage:0.#}{bonus}   공속 {t.fireRate}/초   사거리 {t.range}</size>");
             sellButton.gameObject.SetActive(true);
             sellButton.interactable = !gm.IsOver;
             SetText(sellButtonText, $"판매 (+{summoner.SellPriceOf(t)}G)");
@@ -361,9 +504,34 @@ public class GameHUD : MonoBehaviour
             if (summoner.LastDrawn != null)
             {
                 UnitGrade g = db.grades[summoner.LastDrawnGrade];
-                SetText(resultText, $"방금 뽑은 유닛: <color=#{ColorUtility.ToHtmlStringRGB(g.color)}>[{g.gradeName}] {summoner.LastDrawn.towerName}</color>");
+                SetText(resultText, $"방금 뽑은 유닛: <color=#{Hex(g.color)}>[{g.gradeName}] {summoner.LastDrawn.towerName}</color>");
             }
             else SetText(resultText, "아직 뽑은 유닛이 없어요");
+        }
+
+        // 강화 창
+        upgradeWindow.gameObject.SetActive(UpgradeWindowOpen && !gm.IsOver);
+        if (upgradeWindow.gameObject.activeSelf)
+        {
+            for (int i = 0; i < upgradeRows.Count; i++)
+            {
+                UpgradeRow row = upgradeRows[i];
+                int lv = summoner.UpgradeLevel(i);
+                SetText(row.level, $"Lv {lv} / {summoner.maxUpgradeLevel}    <color=#C9A2FF>공격력 +{summoner.upgradeDamagePerLevel * lv * 100f:0}%</color>");
+                if (summoner.IsMaxUpgrade(i))
+                {
+                    SetText(row.buttonText, "최대");
+                    row.button.interactable = false;
+                    row.button.image.color = GrayBtn;
+                }
+                else
+                {
+                    int cost = summoner.UpgradeCost(i);
+                    SetText(row.buttonText, $"강화 ({cost}G)");
+                    row.button.interactable = true;
+                    row.button.image.color = gm.Gold >= cost ? PurpleBtn : GrayBtn;
+                }
+            }
         }
 
         // 알림 메시지 (끝날 때 서서히 사라짐)
@@ -384,6 +552,8 @@ public class GameHUD : MonoBehaviour
 
     void LateUpdate()
     {
+        if (jackpotRoot.gameObject.activeSelf) UpdateJackpot();
+
         float dt = Time.unscaledDeltaTime;
         for (int i = floats.Count - 1; i >= 0; i--)
         {
@@ -398,6 +568,32 @@ public class GameHUD : MonoBehaviour
             }
             PlaceFloat(f);
         }
+    }
+
+    // 번쩍 → 글자가 크게 튀어나왔다가 자리 잡음 → 반짝이다 → 서서히 사라짐 (실제 시간 기준)
+    void UpdateJackpot()
+    {
+        float t = Time.unscaledTime - jackpotStart;
+        if (t >= JackpotTime)
+        {
+            jackpotRoot.gameObject.SetActive(false);
+            flash.gameObject.SetActive(false);
+            return;
+        }
+
+        Color fc = Color.Lerp(Color.white, jackpotColor, 0.5f);
+        fc.a = 0.6f * Mathf.Clamp01(1f - t / 0.45f);
+        flash.color = fc;
+
+        float k = Mathf.Clamp01(t / 0.25f);
+        float pop = Mathf.Lerp(1.8f, 1f, 1f - (1f - k) * (1f - k));
+        jackpotTitle.rectTransform.localScale = Vector3.one * pop;
+        float shine = (Mathf.Sin(t * 14f) + 1f) / 2f;
+        jackpotTitle.color = Color.Lerp(jackpotColor, Color.white, shine * 0.5f);
+
+        // 띠는 위아래로 열리듯 나타난다
+        jackpotRoot.localScale = new Vector3(1f, Mathf.Clamp01(t / 0.15f), 1f);
+        jackpotGroup.alpha = t > JackpotTime - 0.4f ? (JackpotTime - t) / 0.4f : 1f;
     }
 
     void PlaceFloat(FloatItem f)
@@ -416,13 +612,6 @@ public class GameHUD : MonoBehaviour
         f.text.color = c;
     }
 
-    // ── UI 부품 만들기 도우미 ──
-
-    static void SetText(Text t, string s)
-    {
-        if (t.text != s) t.text = s;   // 글자가 바뀔 때만 다시 그리게
-    }
-
     Text MakeFloatText()
     {
         var t = NewText("Float", floatLayer, "", 20, TextAnchor.MiddleCenter);
@@ -431,72 +620,5 @@ public class GameHUD : MonoBehaviour
         t.raycastTarget = false;
         t.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
         return t;
-    }
-
-    static RectTransform NewRect(string name, Transform parent)
-    {
-        var go = new GameObject(name, typeof(RectTransform));
-        go.transform.SetParent(parent, false);
-        return (RectTransform)go.transform;
-    }
-
-    static void Stretch(RectTransform rt)
-    {
-        rt.anchorMin = Vector2.zero;
-        rt.anchorMax = Vector2.one;
-        rt.offsetMin = rt.offsetMax = Vector2.zero;
-    }
-
-    static void Place(RectTransform rt, Vector2 anchor, Vector2 pos, Vector2 size)
-    {
-        rt.anchorMin = rt.anchorMax = anchor;
-        rt.pivot = new Vector2(0.5f, 0.5f);
-        rt.anchoredPosition = pos;
-        rt.sizeDelta = size;
-    }
-
-    static RectTransform NewPanel(string name, Transform parent, Color color)
-    {
-        RectTransform rt = NewRect(name, parent);
-        rt.gameObject.AddComponent<Image>().color = color;
-        return rt;
-    }
-
-    Text NewText(string name, Transform parent, string text, int size, TextAnchor align)
-    {
-        RectTransform rt = NewRect(name, parent);
-        var t = rt.gameObject.AddComponent<Text>();
-        t.font = font;
-        t.text = text;
-        t.fontSize = size;
-        t.alignment = align;
-        t.color = Color.white;
-        t.raycastTarget = false;
-        t.horizontalOverflow = HorizontalWrapMode.Overflow;
-        t.verticalOverflow = VerticalWrapMode.Overflow;
-        t.supportRichText = false;
-        return t;
-    }
-
-    (Button, Text) NewButton(string name, Transform parent, string label, Color color,
-                             UnityEngine.Events.UnityAction onClick, int fontSize)
-    {
-        RectTransform rt = NewRect(name, parent);
-        var img = rt.gameObject.AddComponent<Image>();
-        img.color = color;
-        var btn = rt.gameObject.AddComponent<Button>();
-        ColorBlock cb = btn.colors;
-        cb.normalColor = new Color(0.88f, 0.88f, 0.88f);
-        cb.highlightedColor = Color.white;                        // 마우스를 올리면 살짝 밝게
-        cb.pressedColor = new Color(0.65f, 0.65f, 0.65f);
-        cb.selectedColor = cb.normalColor;                        // 누른 뒤에 밝은 채로 남지 않게
-        cb.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.7f);
-        cb.colorMultiplier = 1f;
-        btn.colors = cb;
-        btn.onClick.AddListener(onClick);
-
-        Text t = NewText("Label", rt, label, fontSize, TextAnchor.MiddleCenter);
-        Stretch(t.rectTransform);
-        return (btn, t);
     }
 }

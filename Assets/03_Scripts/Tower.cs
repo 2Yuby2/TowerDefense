@@ -36,6 +36,9 @@ public class Tower : MonoBehaviour
     public Tower SourcePrefab { get; private set; }   // 어떤 프리팹에서 나왔는지 (합성할 때 "같은 유닛"인지 비교)
     public int Grade { get; private set; }
 
+    // 등급 강화가 반영된 실제 공격력
+    public float Damage => damage * (UnitSummoner.Instance != null ? UnitSummoner.Instance.DamageMultiplier(Grade) : 1f);
+
     float cooldown;
     Vector3 baseScale;
     bool selected;

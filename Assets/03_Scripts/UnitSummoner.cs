@@ -14,18 +14,73 @@ public class UnitSummoner : MonoBehaviour
     public int drawCost = 30;          // 첫 뽑기 가격
     public int drawCostIncrease = 0;   // 뽑을 때마다 가격이 오르는 양 (0이면 항상 같은 가격)
 
+    [Header("등급 강화")]
+    public int maxUpgradeLevel = 10;               // 최대 강화 단계
+    public float upgradeDamagePerLevel = 0.1f;     // 강화 1단계마다 공격력 +10%
+
+    [Header("뽑기 연출")]
+    public int jackpotGrade = 3;   // 이 등급(0=일반 … 3=레전드) 이상이 나오면 화려한 연출
+
     public int CurrentDrawCost { get; private set; }
     public Tower LastDrawn { get; private set; }     // 방금 뽑은 유닛 (뽑기 창에 표시)
     public int LastDrawnGrade { get; private set; }
     public BuildSpot SelectedSpot { get; private set; }
 
     Camera cam;
+    int[] upgradeLevels;   // 등급별 강화 단계
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
 
     void Awake()
     {
         Instance = this;
         cam = Camera.main;
         CurrentDrawCost = drawCost;
+        upgradeLevels = new int[database.GradeCount];
+    }
+
+    // ── 등급 강화: 같은 등급 유닛 전체의 공격력이 오른다 (나중에 뽑거나 합성한 유닛에도 적용) ──
+
+    public int UpgradeLevel(int grade) => upgradeLevels[grade];
+    public bool IsMaxUpgrade(int grade) => upgradeLevels[grade] >= maxUpgradeLevel;
+    public float DamageMultiplier(int grade) => 1f + upgradeDamagePerLevel * upgradeLevels[grade];
+
+    public int UpgradeCost(int grade)
+    {
+        UnitGrade g = database.grades[grade];
+        return g.upgradeCost + g.upgradeCostIncrease * upgradeLevels[grade];
+    }
+
+    public bool Upgrade(int grade)
+    {
+        if (GameManager.Instance.IsOver) return false;
+        UnitGrade g = database.grades[grade];
+        if (IsMaxUpgrade(grade)) { GameHUD.ShowMessage($"{g.gradeName} 등급은 이미 최대 강화예요"); return false; }
+        if (!GameManager.Instance.TrySpendGold(UpgradeCost(grade))) { GameHUD.ShowMessage("골드가 부족해요"); return false; }
+
+        upgradeLevels[grade]++;
+        foreach (BuildSpot s in BuildSpot.All)
+        {
+            Tower t = s.CurrentTower;
+            if (t == null || t.Grade != grade) continue;
+            Effects.Ring(t.transform.position, 0.6f, g.color);
+            Effects.FloatText(t.transform.position, "UP!", g.color, 22);
+        }
+        SoundManager.Play(Sfx.Upgrade);
+        GameHUD.ShowMessage($"{g.gradeName} 등급 강화 Lv {upgradeLevels[grade]} (공격력 +{upgradeDamagePerLevel * upgradeLevels[grade] * 100f:0}%)");
+        return true;
+    }
+
+    // 레전드 이상이 나오면 화면 전체 연출
+    void Celebrate(BuildSpot spot, Tower unit, int grade)
+    {
+        UnitGrade g = database.grades[grade];
+        Effects.Jackpot(spot.transform.position, g.color);
+        SoundManager.Play(Sfx.Jackpot);
+        GameHUD.ShowJackpot(g.gradeName, unit.towerName, g.color);
     }
 
     public void Draw()
@@ -51,6 +106,8 @@ public class UnitSummoner : MonoBehaviour
         Place(spot, unit, grade);
         LastDrawn = unit;
         LastDrawnGrade = grade;
+        if (grade >= jackpotGrade) { Celebrate(spot, unit, grade); return; }
+
         Color c = database.grades[grade].color;
         Effects.Ring(spot.transform.position, 0.8f, c);
         Effects.Burst(spot.transform.position, c, grade == 0 ? 6 : 14, 2.5f);
@@ -232,6 +289,8 @@ public class UnitSummoner : MonoBehaviour
         from.Clear();
         to.Clear();
         Place(to, unit, nextGrade);
+        if (nextGrade >= jackpotGrade) { Celebrate(to, unit, nextGrade); return; }
+
         Color c = database.grades[nextGrade].color;
         Effects.Ring(to.transform.position, 1.2f, c, 0.4f);
         Effects.Burst(to.transform.position, c, 18, 4f, 0.18f);
