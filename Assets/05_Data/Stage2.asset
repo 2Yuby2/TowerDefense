@@ -12,9 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cb89de078f6a90741b78b9783d831702, type: 3}
   m_Name: Stage2
   m_EditorClassIdentifier: TowerDefense::StageData
-  stageName: "\uC2A4\uD14C\uC774\uC9C0 2"
+  stageName: "\uC9C0\uADF8\uC7AC\uADF8 \uD611\uACE1"
   startGold: 150
   startLives: 10
+  enemyHpMultiplier: 1.05
+  isBossStage: 0
   waves:
   - groups:
     - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
@@ -65,12 +67,12 @@ MonoBehaviour:
       interval: 0.5
       delayBefore: 0
       hpMultiplier: 1
-    - enemyPrefab: {fileID: 699040446174757507, guid: c50a060af3450894c82924e4b53a4f08, type: 3}
-      count: 1
+    - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
+      count: 5
       interval: 1
       delayBefore: 2
       hpMultiplier: 1
-    clearBonusGold: 80
+    clearBonusGold: 60
   - groups:
     - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
       count: 8
@@ -94,9 +96,9 @@ MonoBehaviour:
       interval: 0.4
       delayBefore: 1
       hpMultiplier: 1
-    - enemyPrefab: {fileID: 699040446174757507, guid: c50a060af3450894c82924e4b53a4f08, type: 3}
-      count: 2
-      interval: 4
+    - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
+      count: 6
+      interval: 0.8
       delayBefore: 2
       hpMultiplier: 1
     clearBonusGold: 0

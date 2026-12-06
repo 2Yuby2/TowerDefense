@@ -113,6 +113,16 @@ MonoBehaviour:
   goldReward: 5
   damageToBase: 1
   isBoss: 0
+  regenPerSecond: 0
+  regenDelay: 1.5
+  shieldHits: 0
+  splitInto: {fileID: 0}
+  splitCount: 0
+  enrageAtHp: 0
+  enrageSpeedMultiplier: 1.6
+  summonPrefab: {fileID: 0}
+  summonCount: 0
+  summonEvery: 8
 --- !u!1 &5372498533301622180
 GameObject:
   m_ObjectHideFlags: 0

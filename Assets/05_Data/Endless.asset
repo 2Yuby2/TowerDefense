@@ -15,6 +15,8 @@ MonoBehaviour:
   stageName: "\uBB34\uD55C \uBAA8\uB4DC"
   startGold: 150
   startLives: 10
+  enemyHpMultiplier: 1
+  isBossStage: 0
   waves: []
   endless: 1
   endlessBasic: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}

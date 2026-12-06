@@ -291,7 +291,7 @@ MonoBehaviour:
   m_Light2DProvider:
     rid: -2
   m_SelectionSources:
-    rid: 7641379455803326563
+    rid: 7641379455803326587
   m_FalloffIntensity: 0.5
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_Intensity: 1
@@ -337,7 +337,7 @@ MonoBehaviour:
     RefIds:
     - rid: -2
       type: {class: , ns: , asm: }
-    - rid: 7641379455803326563
+    - rid: 7641379455803326587
       type: {class: Light2DProviderSources, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_SelectedHashCode: 4
@@ -360,7 +360,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &846933352
+--- !u!1 &1990224027
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -368,8 +368,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 846933354}
-  - component: {fileID: 846933353}
+  - component: {fileID: 1990224029}
+  - component: {fileID: 1990224028}
   m_Layer: 0
   m_Name: TitleMenu
   m_TagString: Untagged
@@ -377,13 +377,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &846933353
+--- !u!114 &1990224028
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 846933352}
+  m_GameObject: {fileID: 1990224027}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f9b9ff7355aedeb4eb604bea8664d8da, type: 3}
@@ -396,14 +396,30 @@ MonoBehaviour:
     data: {fileID: 11400000, guid: ed83b6c3a01858541aa8c0b243ca2e3b, type: 2}
   - sceneName: Stage2
     data: {fileID: 11400000, guid: fc20c4c5ca5bd364da8a0b3d00d9b0f5, type: 2}
+  - sceneName: Stage3
+    data: {fileID: 11400000, guid: db63d5f29e4d0ca4d81bb9758aa94ecb, type: 2}
+  - sceneName: Stage4
+    data: {fileID: 11400000, guid: 09e12c936dae17f4db3966f5d6c2acf1, type: 2}
+  - sceneName: Stage5
+    data: {fileID: 11400000, guid: 3bc64e2cc2f92d744a007e856d12499e, type: 2}
+  - sceneName: Stage6
+    data: {fileID: 11400000, guid: 4d8155d1d7b3c3a4d967ddde95dc7303, type: 2}
+  - sceneName: Stage7
+    data: {fileID: 11400000, guid: da8b07d8b66360c489e5cb88ef6f5a28, type: 2}
+  - sceneName: Stage8
+    data: {fileID: 11400000, guid: e120c1819fe5f654d94bbd404dd556f7, type: 2}
+  - sceneName: Stage9
+    data: {fileID: 11400000, guid: 6585a62133089bd488fe24b8e677dbac, type: 2}
+  - sceneName: Stage10
+    data: {fileID: 11400000, guid: 3e90f4808704b5d4a918c934261437db, type: 2}
   endlessScene: Endless
---- !u!4 &846933354
+--- !u!4 &1990224029
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 846933352}
+  m_GameObject: {fileID: 1990224027}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -418,4 +434,4 @@ SceneRoots:
   m_Roots:
   - {fileID: 519420032}
   - {fileID: 619394802}
-  - {fileID: 846933354}
+  - {fileID: 1990224029}
