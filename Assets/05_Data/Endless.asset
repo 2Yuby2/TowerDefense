@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cb89de078f6a90741b78b9783d831702, type: 3}
+  m_Name: Endless
+  m_EditorClassIdentifier: TowerDefense::StageData
+  stageName: "\uBB34\uD55C \uBAA8\uB4DC"
+  startGold: 150
+  startLives: 10
+  waves: []
+  endless: 1
+  endlessBasic: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
+  endlessFast: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
+  endlessTank: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
+  endlessBoss: {fileID: 699040446174757507, guid: c50a060af3450894c82924e4b53a4f08, type: 3}
+  endlessHpGrowth: 1.12
+  endlessBossEvery: 5
+  maxAliveEnemies: 60

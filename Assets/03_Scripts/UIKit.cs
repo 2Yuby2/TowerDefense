@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
-// 코드로 uGUI를 만들 때 쓰는 도우미 모음 (게임 화면 HUD와 타이틀 화면이 같이 쓴다).
+// 코드로 uGUI를 만들 때 쓰는 도우미 모음 (게임 화면 HUD, 타이틀 화면, 설정 창이 같이 쓴다).
 // 기준 해상도는 1920x1080.
 public static class UIKit
 {
@@ -100,6 +100,9 @@ public static class UIKit
         t.horizontalOverflow = HorizontalWrapMode.Overflow;
         t.verticalOverflow = VerticalWrapMode.Overflow;
         t.supportRichText = false;
+        // 처음부터 글자가 있으면 고정 글자로 보고 언어가 바뀔 때 다시 번역되게 한다.
+        // (매 프레임 바뀌는 글자는 ""로 만들고 SetText(t, Loc.T(...))로 쓴다)
+        if (!string.IsNullOrEmpty(text)) t.gameObject.AddComponent<LocalizedText>().SetKey(text);
         return t;
     }
 

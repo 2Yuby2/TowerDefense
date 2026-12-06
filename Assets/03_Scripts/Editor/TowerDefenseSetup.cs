@@ -39,13 +39,20 @@ public static class TowerDefenseSetup
         new Vector2(9, 5), new Vector2(9, 1), new Vector2(13, 1), new Vector2(13, Rows),
     };
 
+    // 무한 모드: 판 가운데를 두르는 네모난 고리 길. 적이 왼쪽 아래에서 나와 시계 방향으로 끝없이 돈다.
+    // 유닛은 고리 안쪽에만 놓을 수 있다.
+    static readonly Vector2[] EndlessPath =
+    {
+        new Vector2(1, 1), new Vector2(1, Rows - 2), new Vector2(Columns - 2, Rows - 2), new Vector2(Columns - 2, 1),
+    };
+
     static Vector3 Cell(float x, float y) => PlacementGrid.CellToWorld(BoardCenter, Columns, Rows, CellSize, x, y);
 
     [MenuItem("TowerDefense/샘플 씬 다시 만들기")]
     static void SetupFromMenu()
     {
         if (!EditorUtility.DisplayDialog("샘플 씬 만들기",
-                "샘플 스프라이트, 프리팹, 스테이지 데이터, Title/Stage1/Stage2 씬을 새로 만들어 덮어씁니다. 계속할까요?",
+                "샘플 스프라이트, 프리팹, 스테이지 데이터, Title/Stage1/Stage2/Endless 씬을 새로 만들어 덮어씁니다. 계속할까요?",
                 "만들기", "취소")) return;
         Setup();
     }
@@ -232,9 +239,23 @@ public static class TowerDefenseSetup
         };
         string stage2Path = SaveAsset(stage2, "Stage2");
 
+        // 무한 모드: 웨이브를 미리 적지 않고 게임 중에 끝없이 만든다
+        StageData endless = ScriptableObject.CreateInstance<StageData>();
+        endless.stageName = "무한 모드";
+        endless.startGold = 150;
+        endless.startLives = 10;
+        endless.endless = true;
+        endless.endlessBasic = enemy;
+        endless.endlessFast = fastEnemy;
+        endless.endlessTank = tankEnemy;
+        endless.endlessBoss = bossEnemy;
+        endless.maxAliveEnemies = 60;   // 고리 맵이라 적이 안 빠져나간다: 살아 있는 적이 60마리가 되면 패배
+        string endlessPath = SaveAsset(endless, "Endless");
+
         // ── 4. 씬 ──
         string scene1 = BuildStageScene("Stage1", stage1Path, dbPath, Stage1Path);
         string scene2 = BuildStageScene("Stage2", stage2Path, dbPath, Stage2Path);
+        string sceneEndless = BuildStageScene("Endless", endlessPath, dbPath, EndlessPath, loop: true);
         BuildTitleScene(new[] { ("Stage1", stage1Path), ("Stage2", stage2Path) });
 
         // 빌드 설정에 씬 등록 (첫 번째 씬 = 게임을 켜면 나오는 타이틀)
@@ -243,12 +264,13 @@ public static class TowerDefenseSetup
             new EditorBuildSettingsScene(TitleScenePath, true),
             new EditorBuildSettingsScene(scene1, true),
             new EditorBuildSettingsScene(scene2, true),
+            new EditorBuildSettingsScene(sceneEndless, true),   // "Stage"로 시작하지 않아서 스테이지 2 다음으로 자동으로 넘어가지 않는다
         };
         PlayerSettings.productName = "TowerDefense";
 
         AssetDatabase.SaveAssets();
         EditorSceneManager.OpenScene(TitleScenePath, OpenSceneMode.Single);
-        Debug.Log("[TowerDefenseSetup] 샘플 씬 생성 완료: Title, Stage1, Stage2");
+        Debug.Log("[TowerDefenseSetup] 샘플 씬 생성 완료: Title, Stage1, Stage2, Endless");
     }
 
     static string SaveAsset(Object asset, string name)
@@ -268,7 +290,8 @@ public static class TowerDefenseSetup
     }
 
     // 스테이지 씬 하나 만들기: 길, 기지, 배치 격자, 게임 시스템
-    static string BuildStageScene(string sceneName, string stagePath, string dbPath, Vector2[] pathCells)
+    // loop = true면 마지막 경유지가 처음과 이어지는 고리 길 (기지 없음)
+    static string BuildStageScene(string sceneName, string stagePath, string dbPath, Vector2[] pathCells, bool loop = false)
     {
         string scenePath = $"{SceneDir}/{sceneName}.unity";
         var scene = NewSceneFromTemplate(scenePath);
@@ -285,6 +308,7 @@ public static class TowerDefenseSetup
         GameObject map = new GameObject("Map");
         EnemyPath path = new GameObject("EnemyPath").AddComponent<EnemyPath>();
         path.transform.SetParent(map.transform);
+        path.loop = loop;
         for (int i = 0; i < points.Length; i++)
         {
             GameObject p = new GameObject("P" + i);
@@ -295,10 +319,11 @@ public static class TowerDefenseSetup
         // 길 그림 (경유지 사이를 갈색 막대로 채움)
         GameObject road = new GameObject("RoadVisual");
         road.transform.SetParent(map.transform);
-        for (int i = 1; i < points.Length; i++)
+        int segments = loop ? points.Length : points.Length - 1;
+        for (int i = 0; i < segments; i++)
         {
-            Vector3 a = points[i - 1], b = points[i];
-            GameObject seg = new GameObject("Road" + i);
+            Vector3 a = points[i], b = points[(i + 1) % points.Length];
+            GameObject seg = new GameObject("Road" + (i + 1));
             seg.transform.SetParent(road.transform);
             seg.transform.position = (a + b) / 2f;
             float len = Vector3.Distance(a, b) + RoadWidth;
@@ -310,16 +335,19 @@ public static class TowerDefenseSetup
             sr.sortingOrder = -10;
         }
 
-        // 기지: 길이 판 밖으로 나가기 직전의 마지막 칸
+        // 기지: 길이 판 밖으로 나가기 직전의 마지막 칸 (고리 길에는 없다)
         Vector2 last = pathCells[pathCells.Length - 1];
-        GameObject baseObj = new GameObject("Base");
-        baseObj.transform.SetParent(map.transform);
-        baseObj.transform.position = Cell(Mathf.Clamp(last.x, 0, Columns - 1), Mathf.Clamp(last.y, 0, Rows - 1));
-        baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
-        var baseSr = baseObj.AddComponent<SpriteRenderer>();
-        baseSr.sprite = square;
-        baseSr.color = new Color(0.2f, 0.8f, 0.3f);
-        baseSr.sortingOrder = -5;
+        GameObject baseObj = loop ? null : new GameObject("Base");
+        if (baseObj != null)
+        {
+            baseObj.transform.SetParent(map.transform);
+            baseObj.transform.position = Cell(Mathf.Clamp(last.x, 0, Columns - 1), Mathf.Clamp(last.y, 0, Rows - 1));
+            baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
+            var baseSr = baseObj.AddComponent<SpriteRenderer>();
+            baseSr.sprite = square;
+            baseSr.color = new Color(0.2f, 0.8f, 0.3f);
+            baseSr.sortingOrder = -5;
+        }
 
         // 유닛 배치 격자 (게임 시작 때 길이 아닌 칸마다 자리가 자동으로 생김)
         PlacementGrid grid = new GameObject("PlacementGrid").AddComponent<PlacementGrid>();
@@ -332,6 +360,7 @@ public static class TowerDefenseSetup
         grid.rows = Rows;
         grid.unitScale = UnitScale;
         grid.roadHalfWidth = RoadWidth / 2f;
+        grid.insideLoopOnly = loop;
 
         // 위아래 UI 바에 칸이 가려지지 않게 카메라를 조금 멀리
         Camera.main.orthographicSize = 5.6f;
@@ -357,6 +386,7 @@ public static class TowerDefenseSetup
     {
         var scene = NewSceneFromTemplate(TitleScenePath);
         var menu = new GameObject("TitleMenu").AddComponent<TitleMenu>();
+        menu.endlessScene = "Endless";
         foreach (var (sceneName, dataPath) in stages)
         {
             menu.stages.Add(new TitleMenu.StageEntry

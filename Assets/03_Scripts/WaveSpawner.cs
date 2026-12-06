@@ -14,7 +14,8 @@ public class WaveSpawner : MonoBehaviour
     public bool IsWaveRunning { get; private set; }
     public bool IsCountingDown { get; private set; }
     public float Countdown { get; private set; }   // 다음 웨이브까지 남은 시간
-    public int TotalWaves => GameManager.Instance.stage.waves.Count;
+    public bool IsEndless => GameManager.Instance.stage.endless;
+    public int TotalWaves => IsEndless ? int.MaxValue : GameManager.Instance.stage.waves.Count;
 
     public bool CanStartNextWave =>
         !IsWaveRunning && CurrentWave < TotalWaves && !GameManager.Instance.IsOver;
@@ -56,11 +57,12 @@ public class WaveSpawner : MonoBehaviour
     {
         if (!CanStartNextWave) return;
         IsCountingDown = false;
-        Wave wave = GameManager.Instance.stage.waves[CurrentWave];
+        StageData stage = GameManager.Instance.stage;
+        Wave wave = IsEndless ? stage.MakeEndlessWave(CurrentWave + 1) : stage.waves[CurrentWave];
         CurrentWave++;
         GameManager.Instance.SetPlaying();
         SoundManager.Play(Sfx.WaveStart);
-        GameHUD.ShowMessage(HasBoss(wave) ? $"웨이브 {CurrentWave} - 보스 등장!" : $"웨이브 {CurrentWave} 시작!");
+        GameHUD.ShowMessage(Loc.F(HasBoss(wave) ? "웨이브 {0} - 보스 등장!" : "웨이브 {0} 시작!", CurrentWave));
         StartCoroutine(RunWave(wave));
     }
 
@@ -80,13 +82,15 @@ public class WaveSpawner : MonoBehaviour
             if (group.delayBefore > 0) yield return new WaitForSeconds(group.delayBefore);
             for (int i = 0; i < group.count; i++)
             {
-                Spawn(group.enemyPrefab);
+                Spawn(group.enemyPrefab, group.hpMultiplier);
                 yield return new WaitForSeconds(group.interval);
             }
         }
 
         // 이번 웨이브 적이 전부 사라질 때까지 기다림
-        while (aliveCount > 0) yield return null;
+        // (고리 길에서는 적이 계속 남아 있으므로 기다리지 않고 바로 다음 웨이브 카운트다운)
+        if (!path.loop)
+            while (aliveCount > 0) yield return null;
 
         IsWaveRunning = false;
         if (GameManager.Instance.IsOver) yield break;
@@ -96,7 +100,7 @@ public class WaveSpawner : MonoBehaviour
         else BeginCountdown();
     }
 
-    void Spawn(Enemy prefab)
+    void Spawn(Enemy prefab, float hpMultiplier)
     {
         if (prefab == null)
         {
@@ -104,6 +108,7 @@ public class WaveSpawner : MonoBehaviour
             return;
         }
         Enemy enemy = Instantiate(prefab, path.GetPoint(0), Quaternion.identity);
+        enemy.maxHp *= hpMultiplier;   // Init 전에 바꿔야 체력이 가득 찬 채로 시작한다
         enemy.Init(path);
         aliveCount++;
         enemy.onRemoved += _ => aliveCount--;

@@ -58,8 +58,8 @@ public class UnitSummoner : MonoBehaviour
     {
         if (GameManager.Instance.IsOver) return false;
         UnitGrade g = database.grades[grade];
-        if (IsMaxUpgrade(grade)) { GameHUD.ShowMessage($"{g.gradeName} 등급은 이미 최대 강화예요"); return false; }
-        if (!GameManager.Instance.TrySpendGold(UpgradeCost(grade))) { GameHUD.ShowMessage("골드가 부족해요"); return false; }
+        if (IsMaxUpgrade(grade)) { GameHUD.ShowMessage(Loc.F("{0} 등급은 이미 최대 강화예요", Loc.T(g.gradeName))); return false; }
+        if (!GameManager.Instance.TrySpendGold(UpgradeCost(grade))) { GameHUD.ShowMessage(Loc.T("골드가 부족해요")); return false; }
 
         upgradeLevels[grade]++;
         foreach (BuildSpot s in BuildSpot.All)
@@ -70,7 +70,7 @@ public class UnitSummoner : MonoBehaviour
             Effects.FloatText(t.transform.position, "UP!", g.color, 22);
         }
         SoundManager.Play(Sfx.Upgrade);
-        GameHUD.ShowMessage($"{g.gradeName} 등급 강화 Lv {upgradeLevels[grade]} (공격력 +{upgradeDamagePerLevel * upgradeLevels[grade] * 100f:0}%)");
+        GameHUD.ShowMessage(Loc.F("{0} 등급 강화 Lv {1} (공격력 +{2}%)", Loc.T(g.gradeName), upgradeLevels[grade], (upgradeDamagePerLevel * upgradeLevels[grade] * 100f).ToString("0")));
         return true;
     }
 
@@ -95,8 +95,8 @@ public class UnitSummoner : MonoBehaviour
             foreach (BuildSpot s in BuildSpot.All)
                 if (s.IsEmpty) empty.Add(s);
 
-        if (empty.Count == 0) { GameHUD.ShowMessage("빈 자리가 없어요"); return; }
-        if (!GameManager.Instance.TrySpendGold(CurrentDrawCost)) { GameHUD.ShowMessage("골드가 부족해요"); return; }
+        if (empty.Count == 0) { GameHUD.ShowMessage(Loc.T("빈 자리가 없어요")); return; }
+        if (!GameManager.Instance.TrySpendGold(CurrentDrawCost)) { GameHUD.ShowMessage(Loc.T("골드가 부족해요")); return; }
 
         CurrentDrawCost += drawCostIncrease;
 
@@ -112,7 +112,7 @@ public class UnitSummoner : MonoBehaviour
         Effects.Ring(spot.transform.position, 0.8f, c);
         Effects.Burst(spot.transform.position, c, grade == 0 ? 6 : 14, 2.5f);
         SoundManager.Play(grade >= 2 ? Sfx.Merge : Sfx.Draw);
-        GameHUD.ShowMessage($"[{database.grades[grade].gradeName}] {unit.towerName} 등장!");
+        GameHUD.ShowMessage(Loc.F("[{0}] {1} 등장!", Loc.T(database.grades[grade].gradeName), Loc.T(unit.towerName)));
     }
 
     // ── 드래그 상태 ──
@@ -267,7 +267,7 @@ public class UnitSummoner : MonoBehaviour
         }
         if (b.Grade + 1 >= database.GradeCount)
         {
-            GameHUD.ShowMessage("최고 등급은 합성할 수 없어요");
+            GameHUD.ShowMessage(Loc.T("최고 등급은 합성할 수 없어요"));
             from.SnapTower();
             return;
         }
@@ -280,7 +280,7 @@ public class UnitSummoner : MonoBehaviour
         Tower unit = database.RandomUnit(nextGrade);
         if (unit == null)
         {
-            GameHUD.ShowMessage($"{database.grades[nextGrade].gradeName} 등급에 유닛이 없어요");
+            GameHUD.ShowMessage(Loc.F("{0} 등급에 유닛이 없어요", Loc.T(database.grades[nextGrade].gradeName)));
             from.SnapTower();
             return;
         }
@@ -295,7 +295,7 @@ public class UnitSummoner : MonoBehaviour
         Effects.Ring(to.transform.position, 1.2f, c, 0.4f);
         Effects.Burst(to.transform.position, c, 18, 4f, 0.18f);
         SoundManager.Play(Sfx.Merge);
-        GameHUD.ShowMessage($"합성 성공! [{database.grades[nextGrade].gradeName}] {unit.towerName}");
+        GameHUD.ShowMessage(Loc.F("합성 성공! [{0}] {1}", Loc.T(database.grades[nextGrade].gradeName), Loc.T(unit.towerName)));
     }
 
     public int SellPriceOf(Tower unit)
@@ -317,7 +317,7 @@ public class UnitSummoner : MonoBehaviour
         GameManager.Instance.AddGold(price);
         Effects.FloatText(spot.transform.position, $"+{price}G", new Color(1f, 0.85f, 0.2f), 24);
         SoundManager.Play(Sfx.Sell);
-        GameHUD.ShowMessage($"{name} 판매 (+{price}G)");
+        GameHUD.ShowMessage(Loc.F("{0} 판매 (+{1}G)", Loc.T(name), price));
     }
 
     void Place(BuildSpot spot, Tower unit, int grade)

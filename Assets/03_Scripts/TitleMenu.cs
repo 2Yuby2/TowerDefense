@@ -5,8 +5,9 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using static UIKit;
 
-// 타이틀 화면과 스테이지 선택 화면. Title 씬에 하나 둔다.
-// UI는 실행될 때 코드로 만든다. 스테이지 목록은 Inspector의 Stages에서 고친다.
+// 타이틀 화면. Title 씬에 하나 둔다. "게임 시작"을 누르면 Stages 목록의 첫 스테이지부터 시작한다.
+// 다음 스테이지로는 승리 창의 "다음 스테이지" 버튼으로 넘어간다 (Build Profiles의 씬 순서대로).
+// UI는 실행될 때 코드로 만든다.
 public class TitleMenu : MonoBehaviour
 {
     [Serializable]
@@ -19,6 +20,7 @@ public class TitleMenu : MonoBehaviour
     public string gameTitle = "랜덤 타워 디펜스";
     public string subtitle = "뽑고, 합치고, 막아내라!";
     public List<StageEntry> stages = new List<StageEntry>();
+    public string endlessScene = "Endless";   // 무한 모드 씬 이름
 
     // 배경에 떠다니는 등급 색 네모들
     static readonly Color[] GradeColors =
@@ -30,10 +32,11 @@ public class TitleMenu : MonoBehaviour
     class Floater { public RectTransform rt; public Vector2 velocity; public float spin; }
     readonly List<Floater> floaters = new List<Floater>();
 
-    RectTransform root, mainPanel, stagePanel;
-    Text sfxText, musicText, titleText;
+    RectTransform root, mainPanel;
+    Text titleText, endlessText;
+    SettingsWindow settings;
 
-    public bool StageSelectOpen => stagePanel != null && stagePanel.gameObject.activeSelf;
+    public SettingsWindow Settings => settings;
 
     void Awake()
     {
@@ -45,8 +48,7 @@ public class TitleMenu : MonoBehaviour
         Stretch(bg);
         BuildFloaters();
         BuildMainPanel();
-        BuildStagePanel();
-        ShowStageSelect(false);
+        settings = new SettingsWindow(root);   // 맨 나중에 만들어야 다른 UI 위에 보인다
     }
 
     void Start()
@@ -93,81 +95,33 @@ public class TitleMenu : MonoBehaviour
         sub.color = new Color(1f, 0.85f, 0.4f);
         Place(sub.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 140), new Vector2(1200, 60));
 
-        var (start, _) = NewButton("Start", mainPanel, "게임 시작", BlueBtn, () => { SoundManager.Play(Sfx.Click); ShowStageSelect(true); }, 44);
+        var (start, _) = NewButton("Start", mainPanel, "게임 시작", BlueBtn, StartGame, 44);
         Place((RectTransform)start.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(420, 100));
 
-        var (sfx, st) = NewButton("Sfx", mainPanel, "", GrayBtn, () => SoundManager.SfxOn = !SoundManager.SfxOn, 28);
-        Place((RectTransform)sfx.transform, new Vector2(0.5f, 0.5f), new Vector2(-105, -140), new Vector2(200, 66));
-        sfxText = st;
-        var (music, mt) = NewButton("Music", mainPanel, "", GrayBtn, () => SoundManager.MusicOn = !SoundManager.MusicOn, 28);
-        Place((RectTransform)music.transform, new Vector2(0.5f, 0.5f), new Vector2(105, -140), new Vector2(200, 66));
-        musicText = mt;
+        // 무한 모드: 버튼 안에 최고 기록도 보여준다
+        var (endless, et) = NewButton("Endless", mainPanel, "", PurpleBtn, StartEndless, 34);
+        Place((RectTransform)endless.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -135), new Vector2(420, 90));
+        endlessText = et;
+        endlessText.supportRichText = true;
+
+        var (settingsButton, _) = NewButton("Settings", mainPanel, "설정", GrayBtn, () => settings.Toggle(), 30);
+        Place((RectTransform)settingsButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -240), new Vector2(420, 72));
 
         var (quit, _) = NewButton("Quit", mainPanel, "게임 종료", DarkBtn, Quit, 30);
-        Place((RectTransform)quit.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -240), new Vector2(420, 76));
+        Place((RectTransform)quit.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -330), new Vector2(420, 72));
     }
 
-    void BuildStagePanel()
+    // 첫 스테이지부터 시작
+    public void StartGame()
     {
-        stagePanel = NewRect("StageSelect", root);
-        Stretch(stagePanel);
-
-        var title = NewText("Title", stagePanel, "스테이지 선택", 64, TextAnchor.MiddleCenter);
-        title.fontStyle = FontStyle.Bold;
-        Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -120), new Vector2(1000, 90));
-        title.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.8f);
-
-        const float cardW = 380f, cardH = 460f, gap = 40f;
-        float totalW = stages.Count * cardW + Mathf.Max(0, stages.Count - 1) * gap;
-        for (int i = 0; i < stages.Count; i++)
-        {
-            StageEntry entry = stages[i];
-            float x = -totalW / 2f + cardW / 2f + i * (cardW + gap);
-            BuildStageCard(entry, i, new Vector2(x, -10), new Vector2(cardW, cardH));
-        }
-
-        var (back, _) = NewButton("Back", stagePanel, "뒤로", GrayBtn, () => { SoundManager.Play(Sfx.Click); ShowStageSelect(false); }, 32);
-        Place((RectTransform)back.transform, new Vector2(0.5f, 0f), new Vector2(0, 110), new Vector2(300, 80));
+        if (stages.Count == 0) { Debug.LogError("TitleMenu의 Stages 목록이 비어 있어요"); return; }
+        LoadStage(stages[0].sceneName);
     }
 
-    void BuildStageCard(StageEntry entry, int index, Vector2 pos, Vector2 size)
+    // 무한 모드 시작
+    public void StartEndless()
     {
-        var card = NewPanel("Stage" + (index + 1), stagePanel, WindowColor);
-        Place(card, new Vector2(0.5f, 0.5f), pos, size);
-        bool cleared = StageRecords.IsCleared(entry.sceneName);
-        card.gameObject.AddComponent<Outline>().effectColor = cleared ? new Color(1f, 0.8f, 0.2f, 0.8f) : new Color(1, 1, 1, 0.15f);
-
-        string name = entry.data != null ? entry.data.stageName : entry.sceneName;
-        var nameText = NewText("Name", card, name, 44, TextAnchor.MiddleCenter);
-        nameText.fontStyle = FontStyle.Bold;
-        Place(nameText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -60), new Vector2(size.x - 20, 60));
-
-        int waves = entry.data != null ? entry.data.waves.Count : 0;
-        string info = entry.data != null
-            ? $"웨이브 {waves}개\n시작 골드 {entry.data.startGold}G\n목숨 {entry.data.startLives}"
-            : "";
-        var infoText = NewText("Info", card, info, 28, TextAnchor.MiddleCenter);
-        infoText.color = new Color(0.8f, 0.82f, 0.88f);
-        infoText.lineSpacing = 1.2f;
-        Place(infoText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -190), new Vector2(size.x - 20, 150));
-
-        int best = StageRecords.BestWave(entry.sceneName);
-        string record = cleared ? "<color=#FFD54A>★ 클리어</color>"
-                      : best > 0 ? $"최고 기록: 웨이브 {best}" + (waves > 0 ? $" / {waves}" : "")
-                      : "<color=#888888>아직 기록 없음</color>";
-        var recordText = NewText("Record", card, record, 30, TextAnchor.MiddleCenter);
-        recordText.supportRichText = true;
-        Place(recordText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 150), new Vector2(size.x - 20, 50));
-
-        string scene = entry.sceneName;
-        var (play, _) = NewButton("Play", card, "시작", GreenBtn, () => LoadStage(scene), 36);
-        Place((RectTransform)play.transform, new Vector2(0.5f, 0f), new Vector2(0, 66), new Vector2(size.x - 80, 84));
-    }
-
-    public void ShowStageSelect(bool show)
-    {
-        mainPanel.gameObject.SetActive(!show);
-        stagePanel.gameObject.SetActive(show);
+        LoadStage(endlessScene);
     }
 
     public void LoadStage(string sceneName)
@@ -192,8 +146,9 @@ public class TitleMenu : MonoBehaviour
 
     void Update()
     {
-        SetText(sfxText, SoundManager.SfxOn ? "효과음 켬" : "효과음 끔");
-        SetText(musicText, SoundManager.MusicOn ? "배경음 켬" : "배경음 끔");
+        settings.Refresh();
+        int best = StageRecords.BestWave(endlessScene);
+        SetText(endlessText, Loc.T("무한 모드") + (best > 0 ? $"\n<size=22>{Loc.F("최고 웨이브 {0}", best)}</size>" : ""));
 
         // 제목이 살짝 둥실둥실
         float t = Time.unscaledTime;

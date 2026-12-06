@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 
 // 실제 Stage1 씬을 불러와서 뽑기/옮기기/판매/합성/웨이브/승패가 제대로 되는지 자동으로 확인한다.
 // 실행: Unity 메뉴 Window → General → Test Runner → PlayMode → Run All
@@ -31,22 +32,25 @@ public class GameplayTests
         Time.timeScale = 1f;
     }
 
-    // 전체 게임 테스트가 승리/패배하면 Stage1 기록이 저장되므로, 테스트 전 기록으로 되돌린다
-    bool savedCleared;
-    int savedBestWave;
+    // 테스트가 승리/패배하면 기록이 저장되므로, 끝나면 테스트 전 기록으로 되돌린다
+    static readonly string[] RecordScenes = { "Stage1", "Stage2", "Endless" };
+    readonly Dictionary<string, (bool cleared, int best)> savedRecords = new Dictionary<string, (bool, int)>();
 
     [OneTimeSetUp]
     public void BackupRecords()
     {
-        savedCleared = StageRecords.IsCleared("Stage1");
-        savedBestWave = StageRecords.BestWave("Stage1");
+        foreach (string scene in RecordScenes)
+            savedRecords[scene] = (StageRecords.IsCleared(scene), StageRecords.BestWave(scene));
     }
 
     [OneTimeTearDown]
     public void RestoreRecords()
     {
-        StageRecords.Clear("Stage1");
-        StageRecords.Save("Stage1", savedBestWave, savedCleared);
+        foreach (var pair in savedRecords)
+        {
+            StageRecords.Clear(pair.Key);
+            StageRecords.Save(pair.Key, pair.Value.best, pair.Value.cleared);
+        }
     }
 
     List<BuildSpot> Occupied()
@@ -553,7 +557,7 @@ public class GameplayTests
     // ── 타이틀 / 스테이지 선택 ──
 
     [UnityTest]
-    public IEnumerator Title_ListsStages_AndLoadsStage2()
+    public IEnumerator Title_StartGame_BeginsFromStage1()
     {
         gm.GoToTitle();
         yield return null;
@@ -562,19 +566,37 @@ public class GameplayTests
         var menu = Object.FindAnyObjectByType<TitleMenu>();
         Assert.IsNotNull(menu);
         Assert.IsNull(GameManager.Instance);
-        Assert.GreaterOrEqual(menu.stages.Count, 2);
 
-        menu.ShowStageSelect(true);
-        Assert.IsTrue(menu.StageSelectOpen);
-
-        menu.LoadStage("Stage2");
+        menu.StartGame();
         yield return null;
         yield return null;
         Assert.IsNotNull(GameManager.Instance);
-        Assert.AreEqual("스테이지 2", GameManager.Instance.stage.stageName);
+        Assert.AreEqual("Stage1", SceneManager.GetActiveScene().name);
+    }
+
+    [UnityTest]
+    public IEnumerator Win_Stage1_MovesToStage2Automatically()
+    {
+        yield return null;
+        Assert.IsTrue(gm.HasNextStage);
+        gm.nextStageDelay = 0.3f;
+        gm.Win();
+        Assert.IsTrue(gm.MovingToNextStage);
+        yield return null;
+        Assert.IsFalse(GameObject.Find("GameOver"), "다음 스테이지가 있으면 승리 창이 안 나와야 해요");
+        Assert.AreEqual("Stage1", SceneManager.GetActiveScene().name);   // 바로 넘어가지 않고 잠깐 기다린다
+
+        yield return new WaitForSecondsRealtime(0.5f);
+        yield return null;
+
+        GameManager gm2 = GameManager.Instance;
+        Assert.IsNotNull(gm2);
+        Assert.AreEqual("Stage2", SceneManager.GetActiveScene().name);
+        Assert.AreEqual("스테이지 2", gm2.stage.stageName);
         Assert.Greater(BuildSpot.All.Count, 40);
-        Assert.IsTrue(GameManager.Instance.stage.waves[GameManager.Instance.stage.waves.Count - 1]
+        Assert.IsTrue(gm2.stage.waves[gm2.stage.waves.Count - 1]
             .groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss));
+        Assert.IsFalse(gm2.HasNextStage);   // 마지막 스테이지
     }
 
     [Test]
@@ -590,5 +612,197 @@ public class GameplayTests
         Assert.IsTrue(StageRecords.IsCleared(scene));
         StageRecords.Clear(scene);
         Assert.AreEqual(0, StageRecords.BestWave(scene));
+    }
+
+    // ── 설정 / 언어 ──
+
+    [UnityTest]
+    public IEnumerator Settings_OpensFromTopBar_AndBlocksClicks()
+    {
+        yield return null;
+        SettingsWindow settings = GameHUD.Instance.Settings;
+        Assert.IsFalse(settings.IsOpen);
+        Assert.IsFalse(GameHUD.IsOverHUD(new Vector2(Screen.width / 2f, Screen.height / 2f)));
+
+        GameObject.Find("SettingsButton").GetComponent<Button>().onClick.Invoke();
+        Assert.IsTrue(settings.IsOpen);
+        Assert.IsTrue(GameHUD.IsOverHUD(new Vector2(Screen.width / 2f, Screen.height / 2f)));   // 창 뒤 맵은 안 눌린다
+        Assert.IsNull(GameObject.Find("SfxButton"), "효과음 버튼은 위쪽 바가 아니라 설정 창 안에 있어야 해요");
+    }
+
+    [UnityTest]
+    public IEnumerator Language_English_TranslatesLabelsAndNames()
+    {
+        Language before = Loc.Current;
+        try
+        {
+            Loc.Current = Language.Korean;
+            yield return null;
+            Text exit = GameObject.Find("ExitButton").GetComponentInChildren<Text>();
+            Assert.AreEqual("나가기", exit.text);
+
+            Loc.Current = Language.English;
+            yield return null;
+            Assert.AreEqual("Exit", exit.text);                    // 이미 만든 버튼 글자도 바로 바뀐다
+            Assert.AreEqual("Basic Tower", Loc.T("기본 타워"));
+            Assert.AreEqual("Legend", Loc.T("레전드"));
+            Assert.AreEqual("Wave 3 start!", Loc.F("웨이브 {0} 시작!", 3));
+            Assert.AreEqual("표에 없는 문장", Loc.T("표에 없는 문장"));   // 번역이 없으면 그대로
+
+            PlaceUnit(FirstEmpty(), 0);
+            summoner.ClickSpot(BuildSpot.All.Find(s => !s.IsEmpty));
+            yield return null;
+            string info = GameObject.Find("Info").GetComponent<Text>().text;
+            StringAssert.Contains("ATK", info);
+        }
+        finally
+        {
+            Loc.Current = before;
+        }
+    }
+
+    // ── 무한 모드 ──
+
+    [UnityTest]
+    public IEnumerator Endless_WavesGrowForever_WithBossEvery5()
+    {
+        SceneManager.LoadScene("Endless");
+        yield return null;
+        yield return null;
+        GameManager egm = GameManager.Instance;
+        StageData stage = egm.stage;
+        Assert.IsTrue(stage.endless);
+        Assert.IsTrue(WaveSpawner.Instance.IsEndless);
+        Assert.IsFalse(egm.HasNextStage);
+        Assert.Greater(BuildSpot.All.Count, 20);
+
+        int Count(Wave w) { int c = 0; foreach (var g in w.groups) c += g.count; return c; }
+        bool HasBoss(Wave w) => w.groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss);
+
+        Assert.Greater(Count(stage.MakeEndlessWave(10)), Count(stage.MakeEndlessWave(1)));
+        Assert.Greater(stage.MakeEndlessWave(10).groups[0].hpMultiplier, stage.MakeEndlessWave(1).groups[0].hpMultiplier);
+        Assert.IsFalse(HasBoss(stage.MakeEndlessWave(4)));
+        Assert.IsTrue(HasBoss(stage.MakeEndlessWave(5)));
+        Assert.IsTrue(HasBoss(stage.MakeEndlessWave(100)));
+    }
+
+    [UnityTest]
+    public IEnumerator Endless_NeverWins_AndSavesBestWaveOnLose()
+    {
+        SceneManager.LoadScene("Endless");
+        yield return null;
+        yield return null;
+        GameManager egm = GameManager.Instance;
+        WaveSpawner es = WaveSpawner.Instance;
+        UnitSummoner eu = UnitSummoner.Instance;
+        StageRecords.Clear("Endless");
+
+        int top = eu.database.GradeCount - 1;
+        foreach (var s in BuildSpot.All)
+        {
+            UnitGrade g = eu.database.grades[top];
+            s.Place(g.units[0], top, g.color);
+        }
+
+        // 강한 유닛으로 몇 웨이브를 넘겨도 승리로 끝나지 않는다
+        Time.timeScale = 20f;
+        float limit = Time.realtimeSinceStartup + 40f;
+        yield return new WaitUntil(() => es.CurrentWave >= 4 || egm.IsOver || Time.realtimeSinceStartup > limit);
+        Assert.GreaterOrEqual(es.CurrentWave, 4);
+        Assert.IsFalse(egm.IsOver);
+
+        // 체력 배율이 실제로 나온 적에 적용된다
+        limit = Time.realtimeSinceStartup + 20f;
+        yield return new WaitUntil(() => Enemy.All.Exists(e => e.enemyName == "일반 적") || Time.realtimeSinceStartup > limit);
+        Enemy basic = Enemy.All.Find(e => e.enemyName == "일반 적");
+        Assert.IsNotNull(basic);
+        Assert.Greater(basic.maxHp, 10f);   // 원래 체력 10보다 크다
+
+        egm.Lose();
+        Assert.AreEqual(es.CurrentWave, StageRecords.BestWave("Endless"));
+        Assert.IsFalse(StageRecords.IsCleared("Endless"));
+    }
+
+    [UnityTest]
+    public IEnumerator Title_HasEndlessButton_ThatLoadsEndless()
+    {
+        gm.GoToTitle();
+        yield return null;
+        yield return null;
+        var menu = Object.FindAnyObjectByType<TitleMenu>();
+        Assert.IsNotNull(GameObject.Find("Endless"));
+        menu.StartEndless();
+        yield return null;
+        yield return null;
+        Assert.AreEqual("Endless", SceneManager.GetActiveScene().name);
+        Assert.IsTrue(GameManager.Instance.stage.endless);
+    }
+
+    // ── 무한 모드 고리 맵 ──
+
+    IEnumerator LoadEndless()
+    {
+        SceneManager.LoadScene("Endless");
+        yield return null;
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator Endless_RingMap_EnemiesKeepCircling_NoLifeLost()
+    {
+        yield return LoadEndless();
+        GameManager egm = GameManager.Instance;
+        EnemyPath path = Object.FindAnyObjectByType<EnemyPath>();
+        Assert.IsTrue(path.loop);
+        Assert.IsTrue(egm.UsesEnemyLimit);
+        Assert.IsNull(GameObject.Find("Base"));
+
+        // 유닛 칸은 고리 안쪽에만 있다 (가운데 칸은 있고, 고리 바깥 칸은 하나도 없다)
+        Vector3 center = Object.FindAnyObjectByType<PlacementGrid>().transform.position;
+        Assert.IsTrue(BuildSpot.All.Exists(s => Vector3.Distance(s.transform.position, center) < 0.1f));
+        float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
+        for (int i = 0; i < path.Count; i++)
+        {
+            Vector3 p = path.GetPoint(i);
+            minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x);
+            minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
+        }
+        foreach (BuildSpot s in BuildSpot.All)
+        {
+            Vector3 p = s.transform.position;
+            Assert.IsTrue(p.x > minX && p.x < maxX && p.y > minY && p.y < maxY, s.name + " 칸이 고리 바깥에 있어요");
+        }
+
+        // 적 하나를 한 바퀴 넘게 돌려도 사라지지 않고 목숨도 그대로
+        Enemy prefab = egm.stage.endlessFast;
+        Enemy e = Object.Instantiate(prefab);
+        e.Init(path);
+        float loopLength = 0f;
+        for (int i = 0; i < path.SegmentCount; i++) { path.GetSegment(i, out var a, out var b); loopLength += Vector3.Distance(a, b); }
+
+        int lives = egm.Lives;
+        Time.timeScale = 20f;
+        float limit = Time.realtimeSinceStartup + 20f;
+        yield return new WaitUntil(() => e == null || e.DistanceTravelled > loopLength * 1.2f || Time.realtimeSinceStartup > limit);
+        Assert.IsNotNull(e);
+        Assert.Greater(e.DistanceTravelled, loopLength * 1.2f);
+        Assert.AreEqual(lives, egm.Lives);
+    }
+
+    [UnityTest]
+    public IEnumerator Endless_TooManyEnemies_Loses()
+    {
+        yield return LoadEndless();
+        GameManager egm = GameManager.Instance;
+        EnemyPath path = Object.FindAnyObjectByType<EnemyPath>();
+        egm.MaxAliveEnemies = 3;
+        for (int i = 0; i < 2; i++) Object.Instantiate(egm.stage.endlessBasic).Init(path);
+        yield return null;
+        Assert.IsFalse(egm.IsOver);
+
+        Object.Instantiate(egm.stage.endlessBasic).Init(path);
+        yield return null;
+        yield return null;
+        Assert.AreEqual(GameState.Lose, egm.State);
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -11,9 +12,14 @@ public class GameManager : MonoBehaviour
 
     public StageData stage;
     public float fastSpeed = 1.5f;   // 배속 버튼을 눌렀을 때 게임 속도
+    public float nextStageDelay = 3f;   // 스테이지를 깨고 다음 스테이지로 넘어가기까지 기다리는 시간(초)
+
+    public bool MovingToNextStage { get; private set; }   // 클리어 후 다음 스테이지로 넘어가는 중
 
     public int Gold { get; private set; }
     public int Lives { get; private set; }
+    public int MaxAliveEnemies { get; set; }   // 0보다 크면 살아 있는 적이 이 수에 닿을 때 패배 (고리 맵)
+    public bool UsesEnemyLimit => MaxAliveEnemies > 0;
     public GameState State { get; private set; } = GameState.Ready;
     public bool IsOver => State == GameState.Win || State == GameState.Lose;
     public bool IsFast { get; private set; }
@@ -38,6 +44,12 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         Gold = stage.startGold;
         Lives = stage.startLives;
+        MaxAliveEnemies = stage.maxAliveEnemies;
+    }
+
+    void Update()
+    {
+        if (UsesEnemyLimit && !IsOver && Enemy.All.Count >= MaxAliveEnemies) Lose();
     }
 
     public bool TrySpendGold(int amount)
@@ -76,6 +88,19 @@ public class GameManager : MonoBehaviour
         SaveRecord(true);
         SoundManager.Play(Sfx.Win);
         Debug.Log("승리!");
+
+        if (HasNextStage)
+        {
+            MovingToNextStage = true;
+            GameHUD.ShowBanner(Loc.T("스테이지 클리어!"), Loc.T("다음 스테이지로 이동합니다..."), new Color(1f, 0.85f, 0.2f));
+            StartCoroutine(NextStageAfterDelay());
+        }
+    }
+
+    IEnumerator NextStageAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(nextStageDelay);   // 배속과 상관없이 실제 시간으로
+        GoToNextStage();
     }
 
     public void Lose()
@@ -94,7 +119,27 @@ public class GameManager : MonoBehaviour
         StageRecords.Save(SceneManager.GetActiveScene().name, wave, cleared);
     }
 
-    // 타이틀 화면(스테이지 선택)으로
+    // Build Profiles 씬 목록에서 이 스테이지 다음 씬이 "Stage"로 시작하는 씬인지 (Title → Stage1 → Stage2 → Endless 순서)
+    public bool HasNextStage
+    {
+        get
+        {
+            if (stage.endless) return false;
+            int index = SceneManager.GetActiveScene().buildIndex;
+            if (index < 0 || index + 1 >= SceneManager.sceneCountInBuildSettings) return false;
+            string nextPath = SceneUtility.GetScenePathByBuildIndex(index + 1);
+            return System.IO.Path.GetFileNameWithoutExtension(nextPath).StartsWith("Stage");
+        }
+    }
+
+    public void GoToNextStage()
+    {
+        if (!HasNextStage) return;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex + 1);
+    }
+
+    // 타이틀 화면으로
     public void GoToTitle()
     {
         Time.timeScale = 1f;

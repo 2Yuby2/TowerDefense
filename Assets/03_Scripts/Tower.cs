@@ -74,10 +74,10 @@ public class Tower : MonoBehaviour
         {
             switch (attackType)
             {
-                case AttackType.Splash: return $"범위 공격 (반경 {splashRadius})";
-                case AttackType.Slow: return $"둔화 {slowAmount * 100:0}% ({slowDuration}초)";
-                case AttackType.Chain: return $"연쇄 번개 ({chainCount}회 튐)";
-                default: return "단일 공격";
+                case AttackType.Splash: return Loc.F("범위 공격 (반경 {0})", splashRadius);
+                case AttackType.Slow: return Loc.F("둔화 {0}% ({1}초)", (slowAmount * 100).ToString("0"), slowDuration);
+                case AttackType.Chain: return Loc.F("연쇄 번개 ({0}회 튐)", chainCount);
+                default: return Loc.T("단일 공격");
             }
         }
     }

@@ -29,6 +29,8 @@ public class PlacementGrid : MonoBehaviour
 
     [Header("길")]
     public float roadHalfWidth = 0.4f;   // 길 그림 폭의 절반. 이것과 겹치는 칸은 안 만든다
+    [Tooltip("고리 길(Loop)일 때 고리 안쪽에만 칸을 만든다")]
+    public bool insideLoopOnly;
 
     public float UnitWorldSize => cellSize * unitScale;
 
@@ -39,7 +41,7 @@ public class PlacementGrid : MonoBehaviour
         for (int y = 0; y < rows; y++)
         {
             Vector3 center = CellToWorld(x, y);
-            if (OverlapsRoad(center)) continue;
+            if (!CanBuildAt(center)) continue;
 
             BuildSpot spot = Instantiate(spotPrefab, center, Quaternion.identity, transform);
             spot.name = $"Cell_{x}_{y}";
@@ -73,6 +75,27 @@ public class PlacementGrid : MonoBehaviour
         return center + new Vector3((x - (columns - 1) / 2f) * cellSize, (y - (rows - 1) / 2f) * cellSize, 0f);
     }
 
+    // 이 칸에 유닛 자리를 만들 수 있는지
+    bool CanBuildAt(Vector3 center)
+    {
+        if (OverlapsRoad(center)) return false;
+        if (insideLoopOnly && path.loop && !InsideLoop(center)) return false;
+        return true;
+    }
+
+    // 점이 고리 길로 둘러싸인 안쪽인지 (다각형 안/밖 판정: 오른쪽으로 선을 그어 길과 몇 번 만나는지 센다)
+    bool InsideLoop(Vector3 p)
+    {
+        bool inside = false;
+        for (int i = 0; i < path.SegmentCount; i++)
+        {
+            path.GetSegment(i, out Vector3 a, out Vector3 b);
+            if ((a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x)
+                inside = !inside;
+        }
+        return inside;
+    }
+
     // 칸(네모)이 길과 겹치는지
     bool OverlapsRoad(Vector3 center)
     {
@@ -84,10 +107,9 @@ public class PlacementGrid : MonoBehaviour
     float RoadGap(Vector3 center)
     {
         float best = float.MaxValue;
-        for (int i = 1; i < path.Count; i++)
+        for (int i = 0; i < path.SegmentCount; i++)
         {
-            Vector3 a = path.GetPoint(i - 1);
-            Vector3 b = path.GetPoint(i);
+            path.GetSegment(i, out Vector3 a, out Vector3 b);
             int steps = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(a, b) / 0.05f));
             for (int k = 0; k <= steps; k++)
             {
@@ -103,10 +125,9 @@ public class PlacementGrid : MonoBehaviour
     float DistanceToRoad(Vector3 p)
     {
         float best = float.MaxValue;
-        for (int i = 1; i < path.Count; i++)
+        for (int i = 0; i < path.SegmentCount; i++)
         {
-            Vector3 a = path.GetPoint(i - 1);
-            Vector3 b = path.GetPoint(i);
+            path.GetSegment(i, out Vector3 a, out Vector3 b);
             Vector3 ab = b - a;
             float t = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
             best = Mathf.Min(best, Vector3.Distance(p, a + ab * t));
@@ -122,7 +143,7 @@ public class PlacementGrid : MonoBehaviour
         for (int y = 0; y < rows; y++)
         {
             Vector3 c = CellToWorld(x, y);
-            Gizmos.color = OverlapsRoad(c) ? new Color(1f, 0f, 0f, 0.3f) : new Color(1f, 1f, 1f, 0.3f);
+            Gizmos.color = CanBuildAt(c) ? new Color(1f, 1f, 1f, 0.3f) : new Color(1f, 0f, 0f, 0.3f);
             Gizmos.DrawWireCube(c, Vector3.one * cellSize * spotFill);
         }
     }

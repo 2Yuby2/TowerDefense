@@ -7,12 +7,15 @@ EditorBuildSettings:
   m_Scenes:
   - enabled: 1
     path: Assets/01_Scenes/Title.unity
-    guid: 9152770b96f7dae49908515672fc42e7
+    guid: e15d7e22199e63c4ca4ad1eb87397040
   - enabled: 1
     path: Assets/01_Scenes/Stage1.unity
-    guid: 71c492b13d092f44eb2a0b3b9532e8bc
+    guid: cedb28476deaf6a47a8dbd570f840815
   - enabled: 1
     path: Assets/01_Scenes/Stage2.unity
-    guid: de959c41b3a8e7a4396872dbaedac047
+    guid: 891bd8ac4a2e1d141809d53ae23da894
+  - enabled: 1
+    path: Assets/01_Scenes/Endless.unity
+    guid: cbd827a0fc59f274fb8a42b8d88fcd29
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

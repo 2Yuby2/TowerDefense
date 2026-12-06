@@ -65,7 +65,11 @@ public class Enemy : MonoBehaviour
         if (transform.position == target)
         {
             nextIndex++;
-            if (nextIndex >= path.Count) ReachEnd();
+            if (nextIndex >= path.Count)
+            {
+                if (path.loop) nextIndex = 0;   // 고리 길: 처음으로 돌아가 계속 돈다
+                else ReachEnd();
+            }
         }
     }
 

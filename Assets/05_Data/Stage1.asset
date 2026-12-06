@@ -21,60 +21,81 @@ MonoBehaviour:
       count: 6
       interval: 1.2
       delayBefore: 0
+      hpMultiplier: 1
     clearBonusGold: 20
   - groups:
     - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
       count: 8
       interval: 1
       delayBefore: 0
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
       count: 5
       interval: 0.6
       delayBefore: 2
+      hpMultiplier: 1
     clearBonusGold: 30
   - groups:
     - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
       count: 10
       interval: 0.5
       delayBefore: 0
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
       count: 10
       interval: 0.7
       delayBefore: 1
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
       count: 2
       interval: 2
       delayBefore: 1
+      hpMultiplier: 1
     clearBonusGold: 40
   - groups:
     - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
       count: 4
       interval: 1.5
       delayBefore: 0
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
       count: 12
       interval: 0.4
       delayBefore: 1
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
       count: 10
       interval: 0.6
       delayBefore: 1
+      hpMultiplier: 1
     clearBonusGold: 50
   - groups:
     - enemyPrefab: {fileID: 9009758759075945226, guid: 4d350352807849d47a1c5932537e4663, type: 3}
       count: 10
       interval: 0.6
       delayBefore: 0
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 6493963525560447958, guid: 8083f19926d48c141a5adfcaea845588, type: 3}
       count: 5
       interval: 1.2
       delayBefore: 1
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 3274133309626114625, guid: a8f4591aa15120e428b8144c65669743, type: 3}
       count: 10
       interval: 0.4
       delayBefore: 1
+      hpMultiplier: 1
     - enemyPrefab: {fileID: 699040446174757507, guid: c50a060af3450894c82924e4b53a4f08, type: 3}
       count: 1
       interval: 1
       delayBefore: 2
+      hpMultiplier: 1
     clearBonusGold: 0
+  endless: 0
+  endlessBasic: {fileID: 0}
+  endlessFast: {fileID: 0}
+  endlessTank: {fileID: 0}
+  endlessBoss: {fileID: 0}
+  endlessHpGrowth: 1.12
+  endlessBossEvery: 5
+  maxAliveEnemies: 0

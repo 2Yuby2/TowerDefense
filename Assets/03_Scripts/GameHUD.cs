@@ -32,8 +32,9 @@ public class GameHUD : MonoBehaviour
     RectTransform root, floatLayer;
     RectTransform topBar, bottomBar, summonWindow, upgradeWindow, gameOverPanel;
 
-    Text statusText, waveButtonText, speedButtonText, sfxButtonText, musicButtonText;
-    Button waveButton, speedButton, sfxButton, musicButton;
+    Text statusText, waveButtonText, speedButtonText;
+    Button waveButton, speedButton;
+    SettingsWindow settings;
     Text drawToggleText, upgradeToggleText, infoText, sellButtonText, resultText, drawButtonText;
     Button drawToggleButton, upgradeToggleButton, sellButton, drawButton;
     Text messageText;
@@ -76,12 +77,18 @@ public class GameHUD : MonoBehaviour
     // 레전드/신화가 나왔을 때 화면 가운데 큰 글자와 번쩍임
     public static void ShowJackpot(string gradeName, string unitName, Color color)
     {
+        ShowBanner($"★ {Loc.T(gradeName)} ★", Loc.F("{0} 등장!", Loc.T(unitName)), color);
+    }
+
+    // 화면 가운데를 가로지르는 큰 글자 띠 (레전드 등장, 스테이지 클리어)
+    public static void ShowBanner(string title, string sub, Color color)
+    {
         if (Instance == null) return;
         GameHUD h = Instance;
         h.jackpotColor = color;
         h.jackpotStart = Time.unscaledTime;
-        h.jackpotTitle.text = $"★ {gradeName} ★";
-        h.jackpotSub.text = $"{unitName} 등장!";
+        h.jackpotTitle.text = title;
+        h.jackpotSub.text = sub;
         h.jackpotLineTop.color = color;
         h.jackpotLineBottom.color = color;
         h.jackpotRoot.gameObject.SetActive(true);
@@ -99,6 +106,7 @@ public class GameHUD : MonoBehaviour
             || Instance.Contains(Instance.bottomBar, screenPos)
             || Instance.Contains(Instance.summonWindow, screenPos)
             || Instance.Contains(Instance.upgradeWindow, screenPos)
+            || Instance.Contains(Instance.settings.Root, screenPos)
             || Instance.Contains(Instance.gameOverPanel, screenPos);
     }
 
@@ -152,12 +160,16 @@ public class GameHUD : MonoBehaviour
         BuildSummonRows();
         BuildUpgradeRows();
         SoundManager.StartMusic();
+        Loc.Changed += RefreshSummonRows;
     }
 
     void OnDestroy()
     {
+        Loc.Changed -= RefreshSummonRows;
         if (Instance == this) Instance = null;
     }
+
+    public SettingsWindow Settings => settings;
 
     void BuildUI()
     {
@@ -178,6 +190,7 @@ public class GameHUD : MonoBehaviour
         BuildUpgradeWindow();
         BuildJackpot();
         BuildGameOverPanel();
+        settings = new SettingsWindow(root);   // 맨 위에 보이게 마지막에 만든다
     }
 
     void BuildTopBar()
@@ -193,9 +206,9 @@ public class GameHUD : MonoBehaviour
         statusText.supportRichText = true;
         var st = statusText.rectTransform;
         st.anchorMin = new Vector2(0, 0); st.anchorMax = new Vector2(1, 1);
-        st.offsetMin = new Vector2(24, 0); st.offsetMax = new Vector2(-1020, 0);
+        st.offsetMin = new Vector2(24, 0); st.offsetMax = new Vector2(-780, 0);
 
-        // 오른쪽부터 차례로: 나가기, 웨이브 버튼, 배속, 배경음, 효과음
+        // 오른쪽부터 차례로: 나가기, 웨이브 버튼, 배속, 설정
         float x = -16f;
         var (exit, _) = NewButton("ExitButton", topBar, "나가기", DarkBtn, () => GameManager.Instance.GoToTitle(), 22);
         PlaceRight(exit, ref x, 110);
@@ -203,10 +216,8 @@ public class GameHUD : MonoBehaviour
         PlaceRight(waveButton, ref x, 330);
         (speedButton, speedButtonText) = NewButton("SpeedButton", topBar, "", GrayBtn, () => GameManager.Instance.ToggleSpeed(), 24);
         PlaceRight(speedButton, ref x, 140);
-        (musicButton, musicButtonText) = NewButton("MusicButton", topBar, "", GrayBtn, () => SoundManager.MusicOn = !SoundManager.MusicOn, 22);
-        PlaceRight(musicButton, ref x, 150);
-        (sfxButton, sfxButtonText) = NewButton("SfxButton", topBar, "", GrayBtn, () => SoundManager.SfxOn = !SoundManager.SfxOn, 22);
-        PlaceRight(sfxButton, ref x, 150);
+        var (settingsButton, _) = NewButton("SettingsButton", topBar, "설정", GrayBtn, () => settings.Toggle(), 22);
+        PlaceRight(settingsButton, ref x, 120);
     }
 
     void PlaceRight(Button b, ref float x, float width)
@@ -259,6 +270,7 @@ public class GameHUD : MonoBehaviour
     }
 
     RectTransform summonRows;
+    readonly List<(Text name, Text units)> summonRowTexts = new List<(Text, Text)>();
 
     void BuildSummonWindow()
     {
@@ -295,21 +307,36 @@ public class GameHUD : MonoBehaviour
         for (int i = 0; i < db.GradeCount; i++)
         {
             UnitGrade g = db.grades[i];
-            string chance = db.CanDraw(i) ? $"{db.ChancePercent(i):0.#}%" : "합성 전용";
-            var name = NewText("Grade" + i, summonRows, $"{g.gradeName}  <size=22>{chance}</size>", 28, TextAnchor.MiddleLeft);
+            var name = NewText("Grade" + i, summonRows, "", 28, TextAnchor.MiddleLeft);
             name.supportRichText = true;
             name.color = g.color;
             var nr = name.rectTransform;
             nr.anchorMin = nr.anchorMax = new Vector2(0, 1); nr.pivot = new Vector2(0, 1);
             nr.sizeDelta = new Vector2(240, 40); nr.anchoredPosition = new Vector2(0, y);
 
-            var units = new List<string>();
-            foreach (Tower u in g.units) units.Add(u.towerName);
-            var list = NewText("Units" + i, summonRows, string.Join(",  ", units), 24, TextAnchor.MiddleLeft);
+            var list = NewText("Units" + i, summonRows, "", 24, TextAnchor.MiddleLeft);
             var lr = list.rectTransform;
             lr.anchorMin = new Vector2(0, 1); lr.anchorMax = new Vector2(1, 1); lr.pivot = new Vector2(0, 1);
             lr.offsetMin = new Vector2(250, y - 40); lr.offsetMax = new Vector2(0, y);
+            summonRowTexts.Add((name, list));
             y -= 48f;
+        }
+        RefreshSummonRows();
+    }
+
+    // 등급 이름/확률/유닛 이름 (언어가 바뀌면 다시 쓴다)
+    void RefreshSummonRows()
+    {
+        UnitDatabase db = UnitSummoner.Instance != null ? UnitSummoner.Instance.database : null;
+        if (db == null) return;
+        for (int i = 0; i < summonRowTexts.Count; i++)
+        {
+            UnitGrade g = db.grades[i];
+            string chance = db.CanDraw(i) ? $"{db.ChancePercent(i):0.#}%" : Loc.T("합성 전용");
+            summonRowTexts[i].name.text = $"{Loc.T(g.gradeName)}  <size=22>{chance}</size>";
+            var units = new List<string>();
+            foreach (Tower u in g.units) units.Add(Loc.T(u.towerName));
+            summonRowTexts[i].units.text = string.Join(",  ", units);
         }
     }
 
@@ -433,10 +460,10 @@ public class GameHUD : MonoBehaviour
         gameOverSub = NewText("Sub", box, "", 26, TextAnchor.MiddleCenter);
         Place(gameOverSub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -140), new Vector2(580, 40));
 
+        var (toTitle, _) = NewButton("ToTitle", box, "타이틀로", GrayBtn, () => GameManager.Instance.GoToTitle(), 30);
+        Place((RectTransform)toTitle.transform, new Vector2(0.5f, 0f), new Vector2(-145, 70), new Vector2(260, 76));
         var (retry, _) = NewButton("Retry", box, "다시 하기", GreenBtn, () => GameManager.Instance.Restart(), 30);
-        Place((RectTransform)retry.transform, new Vector2(0.5f, 0f), new Vector2(-145, 70), new Vector2(260, 76));
-        var (toTitle, _) = NewButton("ToTitle", box, "스테이지 선택", GrayBtn, () => GameManager.Instance.GoToTitle(), 30);
-        Place((RectTransform)toTitle.transform, new Vector2(0.5f, 0f), new Vector2(145, 70), new Vector2(260, 76));
+        Place((RectTransform)retry.transform, new Vector2(0.5f, 0f), new Vector2(145, 70), new Vector2(260, 76));
         gameOverPanel.gameObject.SetActive(false);
     }
 
@@ -451,28 +478,25 @@ public class GameHUD : MonoBehaviour
 
         // 위쪽 바
         SetText(statusText,
-            $"{gm.stage.stageName}     <color=#FFD54A>골드 {gm.Gold}</color>     <color=#FF7070>목숨 {gm.Lives}</color>     웨이브 {spawner.CurrentWave} / {spawner.TotalWaves}");
+            $"{Loc.T(gm.stage.stageName)}     <color=#FFD54A>{Loc.T("골드")} {gm.Gold}</color>     <color=#FF7070>{(gm.UsesEnemyLimit ? $"{Loc.T("적")} {Enemy.All.Count} / {gm.MaxAliveEnemies}" : $"{Loc.T("목숨")} {gm.Lives}")}</color>     {Loc.T("웨이브")} {spawner.CurrentWave}" + (spawner.IsEndless ? "" : $" / {spawner.TotalWaves}"));
 
         bool counting = spawner.IsCountingDown && !gm.IsOver;
         waveButton.interactable = counting;
-        if (counting) SetText(waveButtonText, $"바로 시작 ({Mathf.CeilToInt(spawner.Countdown)}초 후 자동)");
-        else if (spawner.IsWaveRunning && !gm.IsOver) SetText(waveButtonText, "웨이브 진행 중...");
+        if (counting) SetText(waveButtonText, Loc.F("바로 시작 ({0}초 후 자동)", Mathf.CeilToInt(spawner.Countdown)));
+        else if (spawner.IsWaveRunning && !gm.IsOver) SetText(waveButtonText, Loc.T("웨이브 진행 중..."));
         else SetText(waveButtonText, "-");
 
         speedButton.interactable = gm.State != GameState.Lose;
-        SetText(speedButtonText, gm.IsFast ? $"배속 x{gm.fastSpeed}" : "배속 x1");
+        SetText(speedButtonText, Loc.F("배속 x{0}", gm.IsFast ? gm.fastSpeed : 1f));
         speedButton.image.color = gm.IsFast ? OrangeBtn : GrayBtn;
 
-        SetText(sfxButtonText, SoundManager.SfxOn ? "효과음 켬" : "효과음 끔");
-        sfxButton.image.color = SoundManager.SfxOn ? GrayBtn : DarkBtn;
-        SetText(musicButtonText, SoundManager.MusicOn ? "배경음 켬" : "배경음 끔");
-        musicButton.image.color = SoundManager.MusicOn ? GrayBtn : DarkBtn;
+        settings.Refresh();
 
         // 아래쪽 바
         drawToggleButton.interactable = !gm.IsOver;
-        SetText(drawToggleText, DrawWindowOpen ? "뽑기 창 닫기" : $"유닛 뽑기 ({summoner.CurrentDrawCost}G)");
+        SetText(drawToggleText, DrawWindowOpen ? Loc.T("뽑기 창 닫기") : Loc.F("유닛 뽑기 ({0}G)", summoner.CurrentDrawCost));
         upgradeToggleButton.interactable = !gm.IsOver;
-        SetText(upgradeToggleText, UpgradeWindowOpen ? "강화 창 닫기" : "등급 강화");
+        SetText(upgradeToggleText, Loc.T(UpgradeWindowOpen ? "강화 창 닫기" : "등급 강화"));
 
         UnitDatabase db = summoner.database;
         BuildSpot sel = summoner.SelectedSpot;
@@ -481,13 +505,13 @@ public class GameHUD : MonoBehaviour
             Tower t = sel.CurrentTower;
             UnitGrade g = db.grades[t.Grade];
             int lv = summoner.UpgradeLevel(t.Grade);
-            string bonus = lv > 0 ? $" <color=#C9A2FF>(강화 +{summoner.upgradeDamagePerLevel * lv * 100f:0}%)</color>" : "";
+            string bonus = lv > 0 ? $" <color=#C9A2FF>{Loc.F("(강화 +{0}%)", (summoner.upgradeDamagePerLevel * lv * 100f).ToString("0"))}</color>" : "";
             SetText(infoText,
-                $"<color=#{Hex(g.color)}>[{g.gradeName}]</color> <b>{t.towerName}</b>  ·  {t.AttackDescription}\n" +
-                $"<size=22>공격력 {t.Damage:0.#}{bonus}   공속 {t.fireRate}/초   사거리 {t.range}</size>");
+                $"<color=#{Hex(g.color)}>[{Loc.T(g.gradeName)}]</color> <b>{Loc.T(t.towerName)}</b>  ·  {t.AttackDescription}\n" +
+                $"<size=22>{Loc.F("공격력 {0}{1}   공속 {2}/초   사거리 {3}", t.Damage.ToString("0.#"), bonus, t.fireRate, t.range)}</size>");
             sellButton.gameObject.SetActive(true);
             sellButton.interactable = !gm.IsOver;
-            SetText(sellButtonText, $"판매 (+{summoner.SellPriceOf(t)}G)");
+            SetText(sellButtonText, Loc.F("판매 (+{0}G)", summoner.SellPriceOf(t)));
         }
         else
         {
@@ -499,14 +523,14 @@ public class GameHUD : MonoBehaviour
         summonWindow.gameObject.SetActive(DrawWindowOpen && !gm.IsOver);
         if (summonWindow.gameObject.activeSelf)
         {
-            SetText(drawButtonText, $"뽑기 ({summoner.CurrentDrawCost}G)");
+            SetText(drawButtonText, Loc.F("뽑기 ({0}G)", summoner.CurrentDrawCost));
             drawButton.image.color = gm.Gold >= summoner.CurrentDrawCost ? BlueBtn : GrayBtn;
             if (summoner.LastDrawn != null)
             {
                 UnitGrade g = db.grades[summoner.LastDrawnGrade];
-                SetText(resultText, $"방금 뽑은 유닛: <color=#{Hex(g.color)}>[{g.gradeName}] {summoner.LastDrawn.towerName}</color>");
+                SetText(resultText, Loc.F("방금 뽑은 유닛: {0}", $"<color=#{Hex(g.color)}>[{Loc.T(g.gradeName)}] {Loc.T(summoner.LastDrawn.towerName)}</color>"));
             }
-            else SetText(resultText, "아직 뽑은 유닛이 없어요");
+            else SetText(resultText, Loc.T("아직 뽑은 유닛이 없어요"));
         }
 
         // 강화 창
@@ -517,17 +541,17 @@ public class GameHUD : MonoBehaviour
             {
                 UpgradeRow row = upgradeRows[i];
                 int lv = summoner.UpgradeLevel(i);
-                SetText(row.level, $"Lv {lv} / {summoner.maxUpgradeLevel}    <color=#C9A2FF>공격력 +{summoner.upgradeDamagePerLevel * lv * 100f:0}%</color>");
+                SetText(row.level, $"Lv {lv} / {summoner.maxUpgradeLevel}    <color=#C9A2FF>{Loc.F("공격력 +{0}%", (summoner.upgradeDamagePerLevel * lv * 100f).ToString("0"))}</color>");
                 if (summoner.IsMaxUpgrade(i))
                 {
-                    SetText(row.buttonText, "최대");
+                    SetText(row.buttonText, Loc.T("최대"));
                     row.button.interactable = false;
                     row.button.image.color = GrayBtn;
                 }
                 else
                 {
                     int cost = summoner.UpgradeCost(i);
-                    SetText(row.buttonText, $"강화 ({cost}G)");
+                    SetText(row.buttonText, Loc.F("강화 ({0}G)", cost));
                     row.button.interactable = true;
                     row.button.image.color = gm.Gold >= cost ? PurpleBtn : GrayBtn;
                 }
@@ -539,14 +563,19 @@ public class GameHUD : MonoBehaviour
         messageText.enabled = left > 0f;
         if (left > 0f) messageText.color = new Color(1, 1, 1, Mathf.Clamp01(left / 0.4f));
 
-        // 승리 / 패배
-        gameOverPanel.gameObject.SetActive(gm.IsOver);
-        if (gm.IsOver)
+        // 승리 / 패배 (다음 스테이지가 있으면 창 없이 자동으로 넘어간다)
+        bool showPanel = gm.IsOver && !gm.MovingToNextStage;
+        gameOverPanel.gameObject.SetActive(showPanel);
+        if (showPanel)
         {
             bool win = gm.State == GameState.Win;
-            SetText(gameOverTitle, win ? "승리!" : "패배...");
+            SetText(gameOverTitle, Loc.T(win ? "모든 스테이지 클리어!" : "패배..."));
             gameOverTitle.color = win ? new Color(1f, 0.85f, 0.2f) : new Color(1f, 0.4f, 0.4f);
-            SetText(gameOverSub, win ? $"남은 목숨 {gm.Lives}" : $"웨이브 {spawner.CurrentWave}에서 무너졌어요");
+            if (win) SetText(gameOverSub, Loc.F("남은 목숨 {0}", gm.Lives));
+            else if (spawner.IsEndless)
+                SetText(gameOverSub, Loc.F("웨이브 {0}에서 무너졌어요 (최고 기록 {1})", spawner.CurrentWave,
+                                           StageRecords.BestWave(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name)));
+            else SetText(gameOverSub, Loc.F("웨이브 {0}에서 무너졌어요", spawner.CurrentWave));
         }
     }
 
