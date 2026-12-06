@@ -11,21 +11,29 @@ public class UnitDatabase : ScriptableObject
 
     public int GradeCount => grades.Count;
 
-    // 확률(가중치)에 따라 등급을 하나 고른다. 유닛이 하나도 없는 등급은 건너뛴다.
+    // 이 등급이 뽑기로 나올 수 있는지 (확률 0이면 합성으로만 얻는다)
+    public bool CanDraw(int grade)
+    {
+        return grades[grade].units.Count > 0 && grades[grade].weight > 0f;
+    }
+
+    // 확률(가중치)에 따라 등급을 하나 고른다. 뽑기로 안 나오는 등급은 건너뛴다.
     public int RollGrade()
     {
         float total = 0f;
-        foreach (UnitGrade g in grades)
-            if (g.units.Count > 0) total += g.weight;
+        for (int i = 0; i < grades.Count; i++)
+            if (CanDraw(i)) total += grades[i].weight;
 
         float roll = UnityEngine.Random.Range(0f, total);
+        int last = 0;
         for (int i = 0; i < grades.Count; i++)
         {
-            if (grades[i].units.Count == 0) continue;
+            if (!CanDraw(i)) continue;
+            last = i;
             roll -= grades[i].weight;
             if (roll < 0f) return i;
         }
-        return 0;
+        return last;   // roll이 정확히 total일 때
     }
 
     // 해당 등급에서 유닛 하나를 무작위로 고른다
@@ -40,9 +48,9 @@ public class UnitDatabase : ScriptableObject
     public float ChancePercent(int grade)
     {
         float total = 0f;
-        foreach (UnitGrade g in grades)
-            if (g.units.Count > 0) total += g.weight;
-        if (total <= 0f || grades[grade].units.Count == 0) return 0f;
+        for (int i = 0; i < grades.Count; i++)
+            if (CanDraw(i)) total += grades[i].weight;
+        if (total <= 0f || !CanDraw(grade)) return 0f;
         return grades[grade].weight / total * 100f;
     }
 }

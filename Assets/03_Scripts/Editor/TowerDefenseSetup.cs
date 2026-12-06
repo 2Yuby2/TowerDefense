@@ -14,6 +14,23 @@ public static class TowerDefenseSetup
     const string DataDir = "Assets/05_Data";
     const string ScenePath = "Assets/01_Scenes/Stage1.unity";
     const string SceneTemplate = "Assets/Settings/Scenes/URP2DSceneTemplate.unity";
+    const float RoadWidth = 0.8f;   // 길 그림 폭
+
+    // ── 판 크기: 칸 크기/개수를 바꾸려면 여기를 고치고 "샘플 씬 다시 만들기" ──
+    const float CellSize = 1.25f;                                // 칸 한 개 크기 (1 = 예전 칸)
+    const int Columns = 15;                                      // 가로 칸 수
+    const int Rows = 7;                                          // 세로 칸 수
+    const float UnitScale = 0.75f;                               // 유닛 크기 = 칸의 75%
+    static readonly Vector3 BoardCenter = new Vector3(0f, 0.2f); // 위/아래 UI 바를 피해 살짝 위로
+
+    // 적이 지나가는 길: 칸 좌표 (왼쪽 아래 칸 = 0,0). 판 밖(-1, Columns)에서 들어오고 나간다
+    static readonly Vector2[] PathCells =
+    {
+        new Vector2(-1, 5), new Vector2(3, 5), new Vector2(3, 1), new Vector2(7, 1),
+        new Vector2(7, 5), new Vector2(11, 5), new Vector2(11, 1), new Vector2(Columns, 1),
+    };
+
+    static Vector3 Cell(float x, float y) => PlacementGrid.CellToWorld(BoardCenter, Columns, Rows, CellSize, x, y);
 
     [MenuItem("TowerDefense/샘플 씬 다시 만들기")]
     static void SetupFromMenu()
@@ -66,6 +83,7 @@ public static class TowerDefenseSetup
         // 예전 버전의 타워 프리팹 정리
         AssetDatabase.DeleteAsset(PrefabDir + "/Tower_Basic.prefab");
         AssetDatabase.DeleteAsset(PrefabDir + "/Tower_Sniper.prefab");
+        AssetDatabase.DeleteAsset(PrefabDir + "/Unit_Legend.prefab");   // 예전 3등급 시절의 "전설 타워"
 
         // 유닛 (뽑기로 나오는 타워들)
         Tower basic = SaveUnit("Unit_Basic", "기본 타워", new Color(0.3f, 0.4f, 0.9f), 2.5f, 1.5f, 3f, square, projectile, null);
@@ -89,19 +107,56 @@ public static class TowerDefenseSetup
             t.attackType = AttackType.Chain; t.chainCount = 3; t.chainRange = 1.8f;
             t.projectileColor = new Color(0.7f, 0.9f, 1f);
         });
-        Tower legend = SaveUnit("Unit_Legend", "전설 타워", new Color(1f, 0.55f, 0.8f), 3.5f, 3f, 10f, square, projectile, t =>
+
+        // 유니크
+        Tower steelSniper = SaveUnit("Unit_SteelSniper", "강철 저격수", new Color(0.45f, 0.45f, 0.6f), 5.5f, 0.8f, 30f, square, projectile, t =>
         {
-            t.attackType = AttackType.Chain; t.chainCount = 4; t.chainRange = 2f; t.chainFalloff = 0.85f;
-            t.projectileColor = new Color(1f, 0.6f, 0.9f);
+            t.projectileColor = new Color(0.8f, 0.8f, 1f);
+        });
+        Tower mortar = SaveUnit("Unit_Mortar", "화염 박격포", new Color(0.95f, 0.45f, 0.15f), 3f, 0.9f, 18f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Splash; t.splashRadius = 1.6f;
+            t.projectileColor = new Color(1f, 0.5f, 0.1f);
+        });
+        Tower frostMage = SaveUnit("Unit_FrostMage", "서리 마법사", new Color(0.4f, 0.7f, 1f), 3f, 1.5f, 6f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Slow; t.slowAmount = 0.55f; t.slowDuration = 2f;
+            t.projectileColor = new Color(0.5f, 0.85f, 1f);
+        });
+
+        // 레전드
+        Tower storm = SaveUnit("Unit_Storm", "폭풍 타워", new Color(0.3f, 0.9f, 0.9f), 3.5f, 1.5f, 18f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Chain; t.chainCount = 5; t.chainRange = 2f; t.chainFalloff = 0.85f;
+            t.projectileColor = new Color(0.6f, 1f, 1f);
+        });
+        Tower lava = SaveUnit("Unit_Lava", "용암 대포", new Color(0.75f, 0.15f, 0.1f), 3f, 1f, 35f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Splash; t.splashRadius = 1.8f;
+            t.projectileColor = new Color(1f, 0.3f, 0.1f);
+        });
+
+        // 신화 (뽑기로는 안 나오고 레전드 합성으로만 얻는다)
+        Tower thunderGod = SaveUnit("Unit_ThunderGod", "천둥의 신", new Color(1f, 0.95f, 0.4f), 4f, 3f, 30f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Chain; t.chainCount = 6; t.chainRange = 2.2f; t.chainFalloff = 0.9f;
+            t.projectileColor = new Color(1f, 1f, 0.6f);
+        });
+        Tower doomCannon = SaveUnit("Unit_DoomCannon", "종말의 포", new Color(0.35f, 0.1f, 0.2f), 4f, 1.2f, 60f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Splash; t.splashRadius = 2.2f;
+            t.projectileColor = new Color(1f, 0.25f, 0.35f);
         });
 
         // 등급과 확률
         UnitDatabase db = ScriptableObject.CreateInstance<UnitDatabase>();
         db.grades = new List<UnitGrade>
         {
-            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 70, sellPrice = 15, units = new List<Tower> { basic, rapid, frost } },
-            new UnitGrade { gradeName = "희귀", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, units = new List<Tower> { sniper, cannon, lightning } },
-            new UnitGrade { gradeName = "전설", color = new Color(1f, 0.8f, 0.1f), weight = 5, sellPrice = 100, units = new List<Tower> { legend } },
+            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 65, sellPrice = 15, units = new List<Tower> { basic, rapid, frost } },
+            new UnitGrade { gradeName = "레어", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, units = new List<Tower> { sniper, cannon, lightning } },
+            new UnitGrade { gradeName = "유니크", color = new Color(0.7f, 0.35f, 1f), weight = 8, sellPrice = 90, units = new List<Tower> { steelSniper, mortar, frostMage } },
+            new UnitGrade { gradeName = "레전드", color = new Color(1f, 0.6f, 0.1f), weight = 2, sellPrice = 200, units = new List<Tower> { storm, lava } },
+            new UnitGrade { gradeName = "신화", color = new Color(1f, 0.25f, 0.35f), weight = 0, sellPrice = 500, units = new List<Tower> { thunderGod, doomCannon } },
         };
         string dbPath = DataDir + "/UnitDatabase.asset";
         AssetDatabase.DeleteAsset(dbPath);
@@ -151,11 +206,8 @@ public static class TowerDefenseSetup
         db = AssetDatabase.LoadAssetAtPath<UnitDatabase>(dbPath);
 
         // 적이 다니는 길 (경유지 P0 → P7)
-        Vector3[] points =
-        {
-            new Vector3(-9.5f, 3f), new Vector3(-5f, 3f), new Vector3(-5f, -2f), new Vector3(0f, -2f),
-            new Vector3(0f, 2f), new Vector3(5f, 2f), new Vector3(5f, -3f), new Vector3(9.5f, -3f),
-        };
+        Vector3[] points = new Vector3[PathCells.Length];
+        for (int i = 0; i < points.Length; i++) points[i] = Cell(PathCells[i].x, PathCells[i].y);
         GameObject map = new GameObject("Map");
         EnemyPath path = new GameObject("EnemyPath").AddComponent<EnemyPath>();
         path.transform.SetParent(map.transform);
@@ -175,9 +227,9 @@ public static class TowerDefenseSetup
             GameObject seg = new GameObject("Road" + i);
             seg.transform.SetParent(road.transform);
             seg.transform.position = (a + b) / 2f;
-            float len = Vector3.Distance(a, b) + 0.8f;
+            float len = Vector3.Distance(a, b) + RoadWidth;
             bool horizontal = Mathf.Abs(a.y - b.y) < 0.01f;
-            seg.transform.localScale = horizontal ? new Vector3(len, 0.8f, 1) : new Vector3(0.8f, len, 1);
+            seg.transform.localScale = horizontal ? new Vector3(len, RoadWidth, 1) : new Vector3(RoadWidth, len, 1);
             var sr = seg.AddComponent<SpriteRenderer>();
             sr.sprite = square;
             sr.color = new Color(0.55f, 0.4f, 0.25f);
@@ -187,7 +239,7 @@ public static class TowerDefenseSetup
         // 기지 (길의 끝)
         GameObject baseObj = new GameObject("Base");
         baseObj.transform.SetParent(map.transform);
-        baseObj.transform.position = new Vector3(8.6f, -3f);
+        baseObj.transform.position = Cell(Columns - 1, PathCells[PathCells.Length - 1].y);
         baseObj.transform.localScale = new Vector3(1.2f, 1.2f, 1);
         var baseSr = baseObj.AddComponent<SpriteRenderer>();
         baseSr.sprite = square;
@@ -199,8 +251,12 @@ public static class TowerDefenseSetup
         grid.transform.SetParent(map.transform);
         grid.path = path;
         grid.spotPrefab = spotPrefab;
-        grid.min = new Vector2Int(-9, -4);
-        grid.max = new Vector2Int(9, 4);
+        grid.transform.position = BoardCenter;
+        grid.cellSize = CellSize;
+        grid.columns = Columns;
+        grid.rows = Rows;
+        grid.unitScale = UnitScale;
+        grid.roadHalfWidth = RoadWidth / 2f;
 
         // 위아래 UI 바에 칸이 가려지지 않게 카메라를 조금 멀리
         Camera.main.orthographicSize = 5.6f;

@@ -265,18 +265,20 @@ public class GameHUD : MonoBehaviour
         for (int i = 0; i < db.GradeCount; i++)
         {
             UnitGrade g = db.grades[i];
-            var name = NewText("Grade" + i, summonRows, $"{g.gradeName}  {db.ChancePercent(i):0.#}%", 28, TextAnchor.MiddleLeft);
+            string chance = db.CanDraw(i) ? $"{db.ChancePercent(i):0.#}%" : "합성 전용";
+            var name = NewText("Grade" + i, summonRows, $"{g.gradeName}  <size=22>{chance}</size>", 28, TextAnchor.MiddleLeft);
+            name.supportRichText = true;
             name.color = g.color;
             var nr = name.rectTransform;
             nr.anchorMin = nr.anchorMax = new Vector2(0, 1); nr.pivot = new Vector2(0, 1);
-            nr.sizeDelta = new Vector2(180, 40); nr.anchoredPosition = new Vector2(0, y);
+            nr.sizeDelta = new Vector2(240, 40); nr.anchoredPosition = new Vector2(0, y);
 
             var units = new List<string>();
             foreach (Tower u in g.units) units.Add(u.towerName);
             var list = NewText("Units" + i, summonRows, string.Join(",  ", units), 24, TextAnchor.MiddleLeft);
             var lr = list.rectTransform;
             lr.anchorMin = new Vector2(0, 1); lr.anchorMax = new Vector2(1, 1); lr.pivot = new Vector2(0, 1);
-            lr.offsetMin = new Vector2(190, y - 40); lr.offsetMax = new Vector2(0, y);
+            lr.offsetMin = new Vector2(250, y - 40); lr.offsetMax = new Vector2(0, y);
             y -= 48f;
         }
     }
@@ -346,7 +348,7 @@ public class GameHUD : MonoBehaviour
         }
         else
         {
-            SetText(infoText, "<size=22>유닛을 끌어서 옮기기  ·  같은 유닛 위에 놓으면 합성  ·  다른 유닛 위에 놓으면 자리 바꾸기  ·  클릭하면 정보 보기</size>");
+            SetText(infoText, "");
             sellButton.gameObject.SetActive(false);
         }
 

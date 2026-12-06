@@ -11,6 +11,7 @@ public class BuildSpot : MonoBehaviour
     public Tower CurrentTower { get; private set; }
     public bool IsEmpty => CurrentTower == null;
     public float RoadDistance { get; set; }   // 길까지의 거리 (PlacementGrid가 채워 줌)
+    public bool NearRoad { get; set; }        // 길 바로 옆 줄인지 (뽑은 유닛이 먼저 놓이는 곳)
 
     public float highlightAlpha = 0.35f;   // 드래그 중 놓을 칸의 밝기
 
@@ -67,6 +68,7 @@ public class BuildSpot : MonoBehaviour
         Clear();
         CurrentTower = Instantiate(unitPrefab, transform.position, Quaternion.identity);
         CurrentTower.Setup(unitPrefab, grade, gradeColor);
+        if (PlacementGrid.Instance != null) CurrentTower.SetSize(PlacementGrid.Instance.UnitWorldSize);
     }
 
     // 이 자리의 유닛을 다른 빈 자리로 옮긴다

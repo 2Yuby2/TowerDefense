@@ -13,7 +13,6 @@ public class UnitSummoner : MonoBehaviour
     public UnitDatabase database;
     public int drawCost = 30;          // 첫 뽑기 가격
     public int drawCostIncrease = 0;   // 뽑을 때마다 가격이 오르는 양 (0이면 항상 같은 가격)
-    public float nearRoadDistance = 1.5f; // 뽑은 유닛은 길에서 이 거리 안의 빈 칸에 먼저 놓인다
 
     public int CurrentDrawCost { get; private set; }
     public Tower LastDrawn { get; private set; }     // 방금 뽑은 유닛 (뽑기 창에 표시)
@@ -36,7 +35,7 @@ public class UnitSummoner : MonoBehaviour
         // 길 바로 옆의 빈 칸을 먼저 찾고, 없으면 아무 빈 칸
         List<BuildSpot> empty = new List<BuildSpot>();
         foreach (BuildSpot s in BuildSpot.All)
-            if (s.IsEmpty && s.RoadDistance <= nearRoadDistance) empty.Add(s);
+            if (s.IsEmpty && s.NearRoad) empty.Add(s);
         if (empty.Count == 0)
             foreach (BuildSpot s in BuildSpot.All)
                 if (s.IsEmpty) empty.Add(s);

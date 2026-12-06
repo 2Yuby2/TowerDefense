@@ -69,7 +69,7 @@ public class GameplayTests
         var grid = Object.FindAnyObjectByType<PlacementGrid>();
         Assert.Greater(BuildSpot.All.Count, 50);
         foreach (var s in BuildSpot.All)
-            Assert.GreaterOrEqual(s.RoadDistance, grid.roadBlockDistance, s.name + " 칸이 길 위에 있어요");
+            Assert.Greater(s.RoadDistance, grid.roadHalfWidth + grid.cellSize * grid.spotFill / 2f - 0.05f, s.name + " 칸이 길 위에 있어요");
     }
 
     [UnityTest]
@@ -79,7 +79,7 @@ public class GameplayTests
         yield return null;
 
         foreach (var s in Occupied())
-            Assert.LessOrEqual(s.RoadDistance, summoner.nearRoadDistance);
+            Assert.IsTrue(s.NearRoad, s.name + " 칸이 길 옆이 아니에요");
     }
 
     [UnityTest]
@@ -358,6 +358,37 @@ public class GameplayTests
 
         Assert.AreEqual(7f, e.DamageAfterArmor(10f), 0.01f);
         Assert.AreEqual(0.4f, e.DamageAfterArmor(2f), 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator UnitAndCell_SizeFollowGridSettings()
+    {
+        var grid = Object.FindAnyObjectByType<PlacementGrid>();
+        BuildSpot spot = FirstEmpty();
+        PlaceUnit(spot, 0);
+        yield return null;
+
+        Assert.AreEqual(grid.cellSize * grid.spotFill, spot.transform.localScale.x, 0.001f);
+        Assert.AreEqual(grid.cellSize * grid.unitScale, spot.CurrentTower.transform.localScale.x, 0.001f);
+
+        summoner.ClickSpot(spot);   // 선택하면 1.2배
+        Assert.AreEqual(grid.cellSize * grid.unitScale * 1.2f, spot.CurrentTower.transform.localScale.x, 0.001f);
+    }
+
+    [UnityTest]
+    public IEnumerator Grades_FiveLevels_TopIsMergeOnly()
+    {
+        yield return null;
+        UnitDatabase db = summoner.database;
+        Assert.AreEqual(5, db.GradeCount);
+        int top = db.GradeCount - 1;
+        Assert.IsFalse(db.CanDraw(top));
+        for (int i = 0; i < 2000; i++)
+            Assert.AreNotEqual(top, db.RollGrade());
+
+        float sum = 0f;
+        for (int i = 0; i < db.GradeCount; i++) sum += db.ChancePercent(i);
+        Assert.AreEqual(100f, sum, 0.01f);
     }
 
     [UnityTest]

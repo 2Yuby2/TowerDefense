@@ -38,6 +38,7 @@ public class Tower : MonoBehaviour
 
     float cooldown;
     Vector3 baseScale;
+    bool selected;
     Color gradeColor = Color.gray;
     Vector3 frameBaseScale;
 
@@ -78,11 +79,19 @@ public class Tower : MonoBehaviour
         }
     }
 
-    // 선택되면 살짝 커지고 사거리 원이 보인다
-    public void SetSelected(bool selected)
+    // 유닛 크기 (월드 단위, 1 = 칸 크기 1). PlacementGrid의 Cell Size x Unit Scale로 정해진다
+    public void SetSize(float worldSize)
     {
+        baseScale = new Vector3(worldSize, worldSize, 1f);
         transform.localScale = selected ? baseScale * 1.2f : baseScale;
-        ShowRange(selected);
+    }
+
+    // 선택되면 살짝 커지고 사거리 원이 보인다
+    public void SetSelected(bool on)
+    {
+        selected = on;
+        transform.localScale = on ? baseScale * 1.2f : baseScale;
+        ShowRange(on);
     }
 
     public void ShowRange(bool show)
