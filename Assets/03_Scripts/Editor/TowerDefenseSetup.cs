@@ -41,12 +41,25 @@ public static class TowerDefenseSetup
 
         Enemy enemy = SavePrefab<Enemy>("Enemy_Basic", circle, new Color(0.9f, 0.25f, 0.25f), 0.5f, 10, e =>
         {
-            e.maxHp = 10; e.speed = 1.5f; e.goldReward = 5; e.damageToBase = 1;
+            e.enemyName = "일반 적"; e.maxHp = 10; e.speed = 1.5f; e.goldReward = 5; e.damageToBase = 1;
             AddHealthBar(e, square);
         });
         Enemy fastEnemy = SavePrefab<Enemy>("Enemy_Fast", circle, new Color(1f, 0.6f, 0.1f), 0.35f, 10, e =>
         {
-            e.maxHp = 5; e.speed = 3f; e.goldReward = 3; e.damageToBase = 1;
+            e.enemyName = "빠른 적"; e.maxHp = 5; e.speed = 3f; e.goldReward = 3; e.damageToBase = 1;
+            AddHealthBar(e, square);
+        });
+        // 탱커: 느리지만 단단하고 방어력이 있어서 약한 공격은 잘 안 들어간다
+        Enemy tankEnemy = SavePrefab<Enemy>("Enemy_Tank", square, new Color(0.45f, 0.5f, 0.6f), 0.6f, 10, e =>
+        {
+            e.enemyName = "탱커"; e.maxHp = 45; e.speed = 0.9f; e.armor = 3; e.goldReward = 12; e.damageToBase = 2;
+            AddHealthBar(e, square);
+        });
+        // 보스: 마지막 웨이브에 나온다. 통과하면 목숨이 크게 깎인다
+        Enemy bossEnemy = SavePrefab<Enemy>("Enemy_Boss", circle, new Color(0.6f, 0.2f, 0.75f), 0.9f, 11, e =>
+        {
+            e.enemyName = "보스"; e.maxHp = 350; e.speed = 0.7f; e.armor = 5; e.goldReward = 100; e.damageToBase = 5;
+            e.isBoss = true;
             AddHealthBar(e, square);
         });
 
@@ -55,18 +68,39 @@ public static class TowerDefenseSetup
         AssetDatabase.DeleteAsset(PrefabDir + "/Tower_Sniper.prefab");
 
         // 유닛 (뽑기로 나오는 타워들)
-        Tower basic = SaveUnit("Unit_Basic", "기본 타워", new Color(0.3f, 0.4f, 0.9f), 2.5f, 1.5f, 3f, square, projectile);
-        Tower rapid = SaveUnit("Unit_Rapid", "연사 타워", new Color(0.3f, 0.75f, 0.35f), 2f, 4f, 1f, square, projectile);
-        Tower sniper = SaveUnit("Unit_Sniper", "저격 타워", new Color(0.6f, 0.3f, 0.9f), 5f, 0.6f, 12f, square, projectile);
-        Tower cannon = SaveUnit("Unit_Cannon", "대포 타워", new Color(0.85f, 0.35f, 0.3f), 2.5f, 0.8f, 15f, square, projectile);
-        Tower legend = SaveUnit("Unit_Legend", "전설 타워", new Color(1f, 0.55f, 0.8f), 3.5f, 3f, 10f, square, projectile);
+        Tower basic = SaveUnit("Unit_Basic", "기본 타워", new Color(0.3f, 0.4f, 0.9f), 2.5f, 1.5f, 3f, square, projectile, null);
+        Tower rapid = SaveUnit("Unit_Rapid", "연사 타워", new Color(0.3f, 0.75f, 0.35f), 2f, 4f, 1f, square, projectile, null);
+        Tower frost = SaveUnit("Unit_Frost", "냉기 타워", new Color(0.55f, 0.85f, 1f), 2.5f, 1f, 1.5f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Slow; t.slowAmount = 0.4f; t.slowDuration = 1.5f;
+            t.projectileColor = new Color(0.6f, 0.9f, 1f);
+        });
+        Tower sniper = SaveUnit("Unit_Sniper", "저격 타워", new Color(0.6f, 0.3f, 0.9f), 5f, 0.6f, 12f, square, projectile, t =>
+        {
+            t.projectileColor = new Color(0.85f, 0.6f, 1f);
+        });
+        Tower cannon = SaveUnit("Unit_Cannon", "대포 타워", new Color(0.85f, 0.35f, 0.3f), 2.5f, 0.8f, 8f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Splash; t.splashRadius = 1.2f;
+            t.projectileColor = new Color(1f, 0.45f, 0.2f);
+        });
+        Tower lightning = SaveUnit("Unit_Lightning", "번개 타워", new Color(0.95f, 0.85f, 0.3f), 3f, 1f, 6f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Chain; t.chainCount = 3; t.chainRange = 1.8f;
+            t.projectileColor = new Color(0.7f, 0.9f, 1f);
+        });
+        Tower legend = SaveUnit("Unit_Legend", "전설 타워", new Color(1f, 0.55f, 0.8f), 3.5f, 3f, 10f, square, projectile, t =>
+        {
+            t.attackType = AttackType.Chain; t.chainCount = 4; t.chainRange = 2f; t.chainFalloff = 0.85f;
+            t.projectileColor = new Color(1f, 0.6f, 0.9f);
+        });
 
         // 등급과 확률
         UnitDatabase db = ScriptableObject.CreateInstance<UnitDatabase>();
         db.grades = new List<UnitGrade>
         {
-            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 70, sellPrice = 15, units = new List<Tower> { basic, rapid } },
-            new UnitGrade { gradeName = "희귀", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, units = new List<Tower> { sniper, cannon } },
+            new UnitGrade { gradeName = "일반", color = new Color(0.6f, 0.6f, 0.6f), weight = 70, sellPrice = 15, units = new List<Tower> { basic, rapid, frost } },
+            new UnitGrade { gradeName = "희귀", color = new Color(0.2f, 0.75f, 1f), weight = 25, sellPrice = 40, units = new List<Tower> { sniper, cannon, lightning } },
             new UnitGrade { gradeName = "전설", color = new Color(1f, 0.8f, 0.1f), weight = 5, sellPrice = 100, units = new List<Tower> { legend } },
         };
         string dbPath = DataDir + "/UnitDatabase.asset";
@@ -75,7 +109,7 @@ public static class TowerDefenseSetup
 
         BuildSpot spotPrefab = SavePrefab<BuildSpot>("BuildSpot", square, new Color(1f, 1f, 1f, 0.12f), 0.9f, 0, null);
 
-        // ── 3. 스테이지 데이터 (웨이브 3개 샘플) ──
+        // ── 3. 스테이지 데이터 (웨이브 5개 샘플, 마지막은 보스) ──
         StageData stage = ScriptableObject.CreateInstance<StageData>();
         stage.stageName = "스테이지 1";
         stage.startGold = 120;
@@ -87,9 +121,19 @@ public static class TowerDefenseSetup
             new Wave { clearBonusGold = 30, groups = new List<SpawnGroup> {
                 new SpawnGroup { enemyPrefab = enemy, count = 8, interval = 1f },
                 new SpawnGroup { enemyPrefab = fastEnemy, count = 5, interval = 0.6f, delayBefore = 2f } } },
-            new Wave { clearBonusGold = 50, groups = new List<SpawnGroup> {
+            new Wave { clearBonusGold = 40, groups = new List<SpawnGroup> {
                 new SpawnGroup { enemyPrefab = fastEnemy, count = 10, interval = 0.5f },
-                new SpawnGroup { enemyPrefab = enemy, count = 12, interval = 0.7f, delayBefore = 1f } } },
+                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.7f, delayBefore = 1f },
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 2, interval = 2f, delayBefore = 1f } } },
+            new Wave { clearBonusGold = 50, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 4, interval = 1.5f },
+                new SpawnGroup { enemyPrefab = fastEnemy, count = 12, interval = 0.4f, delayBefore = 1f },
+                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.6f, delayBefore = 1f } } },
+            new Wave { clearBonusGold = 0, groups = new List<SpawnGroup> {
+                new SpawnGroup { enemyPrefab = enemy, count = 10, interval = 0.6f },
+                new SpawnGroup { enemyPrefab = tankEnemy, count = 5, interval = 1.2f, delayBefore = 1f },
+                new SpawnGroup { enemyPrefab = fastEnemy, count = 10, interval = 0.4f, delayBefore = 1f },
+                new SpawnGroup { enemyPrefab = bossEnemy, count = 1, interval = 1f, delayBefore = 2f } } },
         };
         string stagePath = DataDir + "/Stage1.asset";
         AssetDatabase.DeleteAsset(stagePath);
@@ -213,12 +257,13 @@ public static class TowerDefenseSetup
 
     // 유닛 프리팹: 본체(색 사각형) + 등급 테두리(자식, 본체 뒤에 조금 크게)
     static Tower SaveUnit(string fileName, string displayName, Color color, float range, float fireRate, float damage,
-        Sprite square, Projectile projectile)
+        Sprite square, Projectile projectile, System.Action<Tower> extra)
     {
         return SavePrefab<Tower>(fileName, square, color, 0.7f, 5, t =>
         {
             t.towerName = displayName; t.range = range; t.fireRate = fireRate; t.damage = damage;
             t.projectilePrefab = projectile;
+            extra?.Invoke(t);
 
             var frame = new GameObject("GradeFrame");
             frame.transform.SetParent(t.transform, false);

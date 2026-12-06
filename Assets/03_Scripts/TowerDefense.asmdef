@@ -1,6 +1,6 @@
 {
     "name": "TowerDefense",
     "rootNamespace": "",
-    "references": ["Unity.InputSystem"],
+    "references": ["Unity.InputSystem", "UnityEngine.UI"],
     "autoReferenced": true
 }

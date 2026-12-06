@@ -4,7 +4,8 @@ using UnityEngine.InputSystem;
 
 // 유닛 뽑기와 합성을 담당한다.
 // - 뽑기: 골드를 내고 빈 칸 중 하나에 랜덤 유닛을 놓는다
-// - 합성: 유닛 하나를 클릭해 고르고, 같은 유닛을 클릭하면 둘이 합쳐져 다음 등급 랜덤 유닛이 된다
+// - 드래그: 유닛을 끌어 빈 칸에 놓으면 옮기기, 같은 유닛 위에 놓으면 합성(다음 등급 랜덤 유닛), 다른 유닛 위면 자리 바꾸기
+// - 클릭: 유닛을 고른다 (판매, 정보 보기)
 public class UnitSummoner : MonoBehaviour
 {
     public static UnitSummoner Instance { get; private set; }
@@ -51,62 +52,170 @@ public class UnitSummoner : MonoBehaviour
         Place(spot, unit, grade);
         LastDrawn = unit;
         LastDrawnGrade = grade;
+        Color c = database.grades[grade].color;
+        Effects.Ring(spot.transform.position, 0.8f, c);
+        Effects.Burst(spot.transform.position, c, grade == 0 ? 6 : 14, 2.5f);
+        SoundManager.Play(grade >= 2 ? Sfx.Merge : Sfx.Draw);
         GameHUD.ShowMessage($"[{database.grades[grade].gradeName}] {unit.towerName} 등장!");
     }
 
+    // ── 드래그 상태 ──
+    public float dragThreshold = 10f;   // 마우스를 이만큼(픽셀) 움직여야 드래그로 본다 (그보다 적으면 클릭)
+    const float DragLift = -0.5f;       // 끌고 있는 유닛을 카메라 쪽으로 살짝 띄워 다른 유닛 위에 보이게
+
+    BuildSpot pressedSpot;   // 마우스를 누른 자리
+    BuildSpot hoverSpot;     // 드래그 중 마우스 아래 칸 (밝게 표시)
+    Vector2 pressScreenPos;
+    bool dragging;
+
+    public bool IsDragging => dragging;
+
     void Update()
     {
-        if (GameManager.Instance.IsOver) return;
-
         Mouse mouse = Mouse.current;
-        if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
+        if (mouse == null) return;
+
+        // 게임이 끝나면 끌던 유닛은 제자리로
+        if (GameManager.Instance.IsOver) { CancelPress(); return; }
 
         Vector2 screenPos = mouse.position.ReadValue();
-        if (GameHUD.IsOverHUD(screenPos)) return;   // UI 버튼 누른 건 무시
 
-        Vector2 worldPos = cam.ScreenToWorldPoint(screenPos);
-        Collider2D hit = Physics2D.OverlapPoint(worldPos);
-        BuildSpot spot = hit != null ? hit.GetComponent<BuildSpot>() : null;
-        ClickSpot(spot);
+        if (mouse.leftButton.wasPressedThisFrame) OnPress(screenPos);
+        else if (mouse.leftButton.isPressed) OnHold(screenPos);
+        else if (mouse.leftButton.wasReleasedThisFrame) OnRelease(screenPos);
     }
 
-    // 자리(칸)를 클릭했을 때 할 일: 선택 / 합성 / 옮기기 / 선택 취소
+    void OnPress(Vector2 screenPos)
+    {
+        if (GameHUD.IsOverHUD(screenPos)) return;   // UI 버튼 누른 건 무시
+
+        BuildSpot spot = SpotAt(screenPos);
+        if (spot == null || spot.IsEmpty) { Deselect(); return; }
+
+        pressedSpot = spot;
+        pressScreenPos = screenPos;
+        dragging = false;
+        BuildSpot.SetGridVisible(true);   // 유닛을 누르고 있는 동안만 칸이 보인다
+        SetMergeHints(spot.CurrentTower, true);
+    }
+
+    // 누른 유닛과 합성할 수 있는 유닛(같은 종류, 같은 등급)을 반짝이게
+    void SetMergeHints(Tower held, bool on)
+    {
+        bool canMerge = held != null && held.Grade + 1 < database.GradeCount;
+        foreach (BuildSpot s in BuildSpot.All)
+        {
+            Tower t = s.CurrentTower;
+            if (t == null || t == held) continue;
+            t.SetMergeHint(on && canMerge && t.SourcePrefab == held.SourcePrefab && t.Grade == held.Grade);
+        }
+    }
+
+    void OnHold(Vector2 screenPos)
+    {
+        if (pressedSpot == null || pressedSpot.IsEmpty) return;
+
+        if (!dragging)
+        {
+            if (Vector2.Distance(screenPos, pressScreenPos) < dragThreshold) return;
+            dragging = true;
+            Select(pressedSpot);
+        }
+
+        Vector3 world = cam.ScreenToWorldPoint(screenPos);
+        world.z = DragLift;
+        pressedSpot.CurrentTower.transform.position = world;
+
+        BuildSpot over = GameHUD.IsOverHUD(screenPos) ? null : SpotAt(screenPos);
+        if (over != hoverSpot)
+        {
+            if (hoverSpot != null) hoverSpot.SetHighlighted(false);
+            hoverSpot = over;
+            if (hoverSpot != null) hoverSpot.SetHighlighted(true);
+        }
+    }
+
+    void OnRelease(Vector2 screenPos)
+    {
+        if (pressedSpot == null) return;
+        BuildSpot from = pressedSpot;
+        bool wasDragging = dragging;
+        EndPress();
+
+        if (!wasDragging) { ClickSpot(from); return; }
+
+        BuildSpot to = GameHUD.IsOverHUD(screenPos) ? null : SpotAt(screenPos);
+        DropOn(from, to);
+    }
+
+    // 누르고 있던 걸 취소 (끌던 유닛은 원래 자리로)
+    void CancelPress()
+    {
+        if (dragging && pressedSpot != null) pressedSpot.SnapTower();
+        EndPress();
+    }
+
+    void EndPress()
+    {
+        if (pressedSpot != null) SetMergeHints(null, false);
+        pressedSpot = null;
+        hoverSpot = null;
+        dragging = false;
+        if (BuildSpot.GridVisible) BuildSpot.SetGridVisible(false);
+    }
+
+    // 화면 좌표 아래에 있는 자리
+    BuildSpot SpotAt(Vector2 screenPos)
+    {
+        Vector2 worldPos = cam.ScreenToWorldPoint(screenPos);
+        foreach (Collider2D hit in Physics2D.OverlapPointAll(worldPos))
+        {
+            BuildSpot spot = hit.GetComponent<BuildSpot>();
+            if (spot != null) return spot;
+        }
+        return null;
+    }
+
+    // 짧게 클릭했을 때: 유닛 선택 / 다시 누르면 선택 취소
     public void ClickSpot(BuildSpot spot)
     {
-        // 자리가 아닌 곳 클릭 → 선택 취소
-        if (spot == null) { Deselect(); return; }
+        if (spot == null || spot.IsEmpty || SelectedSpot == spot) { Deselect(); return; }
+        Select(spot);
+    }
 
-        // 빈 칸 클릭 → 고른 유닛이 있으면 그 자리로 옮기기
-        if (spot.IsEmpty)
+    // 유닛을 끌어다 놓았을 때: 빈 칸 → 옮기기 / 같은 유닛 → 합성 / 다른 유닛 → 자리 바꾸기
+    public void DropOn(BuildSpot from, BuildSpot to)
+    {
+        if (from == null || from.IsEmpty) return;
+
+        // 자리가 아닌 곳이나 원래 자리에 놓음 → 제자리로
+        if (to == null || to == from) { from.SnapTower(); return; }
+
+        if (to.IsEmpty)
         {
-            if (SelectedSpot != null)
-            {
-                BuildSpot from = SelectedSpot;
-                from.MoveTowerTo(spot);
-                SelectedSpot = spot;   // 옮긴 뒤에도 계속 선택된 상태
-            }
+            from.MoveTowerTo(to);
+            Select(to);
+            SoundManager.Play(Sfx.Drop);
             return;
         }
 
-        // 아무것도 안 골랐거나, 고른 걸 다시 클릭
-        if (SelectedSpot == null) { Select(spot); return; }
-        if (SelectedSpot == spot) { Deselect(); return; }
+        Tower a = from.CurrentTower;
+        Tower b = to.CurrentTower;
 
-        Tower a = SelectedSpot.CurrentTower;
-        Tower b = spot.CurrentTower;
-
-        if (a.SourcePrefab != b.SourcePrefab)
+        if (a.SourcePrefab != b.SourcePrefab || a.Grade != b.Grade)
         {
-            Select(spot);   // 다른 유닛이면 그걸 새로 선택
+            from.SwapTowerWith(to);
+            Select(to);
+            SoundManager.Play(Sfx.Drop);
             return;
         }
         if (b.Grade + 1 >= database.GradeCount)
         {
             GameHUD.ShowMessage("최고 등급은 합성할 수 없어요");
-            Select(spot);
+            from.SnapTower();
             return;
         }
-        Merge(SelectedSpot, spot);
+        Merge(from, to);
     }
 
     void Merge(BuildSpot from, BuildSpot to)
@@ -116,6 +225,7 @@ public class UnitSummoner : MonoBehaviour
         if (unit == null)
         {
             GameHUD.ShowMessage($"{database.grades[nextGrade].gradeName} 등급에 유닛이 없어요");
+            from.SnapTower();
             return;
         }
 
@@ -123,6 +233,10 @@ public class UnitSummoner : MonoBehaviour
         from.Clear();
         to.Clear();
         Place(to, unit, nextGrade);
+        Color c = database.grades[nextGrade].color;
+        Effects.Ring(to.transform.position, 1.2f, c, 0.4f);
+        Effects.Burst(to.transform.position, c, 18, 4f, 0.18f);
+        SoundManager.Play(Sfx.Merge);
         GameHUD.ShowMessage($"합성 성공! [{database.grades[nextGrade].gradeName}] {unit.towerName}");
     }
 
@@ -143,6 +257,8 @@ public class UnitSummoner : MonoBehaviour
         Deselect();
         spot.Clear();
         GameManager.Instance.AddGold(price);
+        Effects.FloatText(spot.transform.position, $"+{price}G", new Color(1f, 0.85f, 0.2f), 24);
+        SoundManager.Play(Sfx.Sell);
         GameHUD.ShowMessage($"{name} 판매 (+{price}G)");
     }
 

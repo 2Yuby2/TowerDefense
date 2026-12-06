@@ -96,24 +96,64 @@ public class GameplayTests
     }
 
     [UnityTest]
-    public IEnumerator Move_SelectedUnit_ToEmptySpot()
+    public IEnumerator Drag_Unit_ToEmptySpot_MovesIt()
     {
         BuildSpot from = FirstEmpty();
         PlaceUnit(from, 0);
         Tower unit = from.CurrentTower;
         yield return null;
 
-        summoner.ClickSpot(from);
-        Assert.AreEqual(from, summoner.SelectedSpot);
-
         BuildSpot to = FirstEmpty();
-        summoner.ClickSpot(to);
+        summoner.DropOn(from, to);
         yield return null;
 
         Assert.IsTrue(from.IsEmpty);
         Assert.AreEqual(unit, to.CurrentTower);
         Assert.AreEqual(to.transform.position, unit.transform.position);
         Assert.AreEqual(to, summoner.SelectedSpot);
+    }
+
+    [UnityTest]
+    public IEnumerator Drag_Unit_OffGrid_ReturnsToSpot()
+    {
+        BuildSpot from = FirstEmpty();
+        PlaceUnit(from, 0);
+        Tower unit = from.CurrentTower;
+        unit.transform.position = new Vector3(100f, 100f, -0.5f);   // 끌던 중
+        yield return null;
+
+        summoner.DropOn(from, null);
+        yield return null;
+
+        Assert.AreEqual(unit, from.CurrentTower);
+        Assert.AreEqual(from.transform.position, unit.transform.position);
+    }
+
+    [UnityTest]
+    public IEnumerator Grid_HiddenByDefault_ShownOnlyWhenToggled()
+    {
+        yield return null;
+        BuildSpot spot = BuildSpot.All[0];
+        SpriteRenderer sr = spot.GetComponent<SpriteRenderer>();
+
+        Assert.IsFalse(sr.enabled);
+        BuildSpot.SetGridVisible(true);
+        Assert.IsTrue(sr.enabled);
+        BuildSpot.SetGridVisible(false);
+        Assert.IsFalse(sr.enabled);
+    }
+
+    [UnityTest]
+    public IEnumerator Click_Unit_SelectsAndTogglesOff()
+    {
+        BuildSpot spot = FirstEmpty();
+        PlaceUnit(spot, 0);
+        yield return null;
+
+        summoner.ClickSpot(spot);
+        Assert.AreEqual(spot, summoner.SelectedSpot);
+        summoner.ClickSpot(spot);
+        Assert.IsNull(summoner.SelectedSpot);
     }
 
     [UnityTest]
@@ -135,7 +175,7 @@ public class GameplayTests
     }
 
     [UnityTest]
-    public IEnumerator Merge_TwoSameUnits_BecomesNextGrade()
+    public IEnumerator Drag_OntoSameUnit_MergesToNextGrade()
     {
         BuildSpot a = FirstEmpty();
         PlaceUnit(a, 0, 0);
@@ -143,8 +183,7 @@ public class GameplayTests
         PlaceUnit(b, 0, 0);
         yield return null;
 
-        summoner.ClickSpot(a);
-        summoner.ClickSpot(b);
+        summoner.DropOn(a, b);
         yield return null;
 
         Assert.IsTrue(a.IsEmpty);
@@ -154,7 +193,7 @@ public class GameplayTests
     }
 
     [UnityTest]
-    public IEnumerator Merge_DifferentUnits_JustChangesSelection()
+    public IEnumerator Drag_OntoDifferentUnit_SwapsThem()
     {
         BuildSpot a = FirstEmpty();
         PlaceUnit(a, 0, 0);
@@ -162,16 +201,20 @@ public class GameplayTests
         PlaceUnit(b, 0, 1);
         yield return null;
 
-        summoner.ClickSpot(a);
-        summoner.ClickSpot(b);
+        Tower ua = a.CurrentTower;
+        Tower ub = b.CurrentTower;
+        summoner.DropOn(a, b);
         yield return null;
 
         Assert.AreEqual(2, Occupied().Count);
-        Assert.AreEqual(b, summoner.SelectedSpot);
+        Assert.AreEqual(ub, a.CurrentTower);
+        Assert.AreEqual(ua, b.CurrentTower);
+        Assert.AreEqual(a.transform.position, ub.transform.position);
+        Assert.AreEqual(b.transform.position, ua.transform.position);
     }
 
     [UnityTest]
-    public IEnumerator Merge_MaxGrade_IsNotAllowed()
+    public IEnumerator Drag_MaxGrade_DoesNotMerge()
     {
         int top = summoner.database.GradeCount - 1;
         BuildSpot a = FirstEmpty();
@@ -180,8 +223,7 @@ public class GameplayTests
         PlaceUnit(b, top);
         yield return null;
 
-        summoner.ClickSpot(a);
-        summoner.ClickSpot(b);
+        summoner.DropOn(a, b);
         yield return null;
 
         Assert.AreEqual(2, Occupied().Count);
@@ -238,6 +280,115 @@ public class GameplayTests
         Assert.AreEqual(bar.width / 2f, bar.fill.transform.localScale.x, 0.001f);
         // 적 크기와 상관없이 체력바의 실제 화면 길이가 width와 같은지
         Assert.AreEqual(bar.width / 2f, bar.fill.transform.lossyScale.x, 0.001f);
+    }
+
+    // ── 공격 방식 / 적 ──
+
+    Enemy SpawnEnemyAt(Vector3 pos, float hp = 100f)
+    {
+        Enemy prefab = gm.stage.waves[0].groups[0].enemyPrefab;
+        Enemy e = Object.Instantiate(prefab);
+        e.maxHp = hp;
+        e.Init(Object.FindAnyObjectByType<EnemyPath>());
+        e.transform.position = pos;
+        return e;
+    }
+
+    AttackInfo MakeAttack(AttackType type, float damage)
+    {
+        return new AttackInfo
+        {
+            type = type, damage = damage, color = Color.white,
+            splashRadius = 1f, slowAmount = 0.5f, slowDuration = 2f,
+            chainCount = 2, chainRange = 1.5f, chainFalloff = 1f,
+        };
+    }
+
+    [UnityTest]
+    public IEnumerator Attack_Splash_HitsAllNearby()
+    {
+        Vector3 c = new Vector3(20f, 20f, 0f);   // 길에서 먼 곳 (타워가 없으니 다른 영향 없음)
+        Enemy a = SpawnEnemyAt(c);
+        Enemy b = SpawnEnemyAt(c + new Vector3(0.6f, 0f));
+        Enemy far = SpawnEnemyAt(c + new Vector3(3f, 0f));
+        yield return null;
+
+        MakeAttack(AttackType.Splash, 10f).Hit(a, c);
+
+        Assert.AreEqual(90f, a.Hp, 0.01f);
+        Assert.AreEqual(90f, b.Hp, 0.01f);
+        Assert.AreEqual(100f, far.Hp, 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator Attack_Slow_SlowsTarget()
+    {
+        Enemy e = SpawnEnemyAt(new Vector3(20f, 20f, 0f));
+        yield return null;
+
+        MakeAttack(AttackType.Slow, 1f).Hit(e, e.transform.position);
+        Assert.IsTrue(e.IsSlowed);
+        Assert.AreEqual(99f, e.Hp, 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator Attack_Chain_JumpsToNearbyEnemies()
+    {
+        Vector3 c = new Vector3(20f, 20f, 0f);
+        Enemy a = SpawnEnemyAt(c);
+        Enemy b = SpawnEnemyAt(c + new Vector3(1f, 0f));
+        Enemy d = SpawnEnemyAt(c + new Vector3(2f, 0f));
+        Enemy tooFar = SpawnEnemyAt(c + new Vector3(10f, 0f));
+        yield return null;
+
+        MakeAttack(AttackType.Chain, 5f).Hit(a, c);
+
+        Assert.AreEqual(95f, a.Hp, 0.01f);
+        Assert.AreEqual(95f, b.Hp, 0.01f);
+        Assert.AreEqual(95f, d.Hp, 0.01f);
+        Assert.AreEqual(100f, tooFar.Hp, 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator Armor_ReducesDamage_ButNotBelow20Percent()
+    {
+        Enemy e = SpawnEnemyAt(new Vector3(20f, 20f, 0f));
+        e.armor = 3f;
+        yield return null;
+
+        Assert.AreEqual(7f, e.DamageAfterArmor(10f), 0.01f);
+        Assert.AreEqual(0.4f, e.DamageAfterArmor(2f), 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator Stage_HasBossInLastWave()
+    {
+        yield return null;
+        Wave last = gm.stage.waves[gm.stage.waves.Count - 1];
+        Assert.IsTrue(last.groups.Exists(g => g.enemyPrefab != null && g.enemyPrefab.isBoss));
+    }
+
+    [UnityTest]
+    public IEnumerator Select_ShowsRange_DeselectHidesIt()
+    {
+        BuildSpot spot = FirstEmpty();
+        PlaceUnit(spot, 0);
+        yield return null;
+
+        summoner.ClickSpot(spot);
+        Assert.IsNotNull(GameObject.Find(spot.CurrentTower.towerName + " 사거리"));
+        summoner.ClickSpot(spot);
+        Assert.IsNull(GameObject.Find(spot.CurrentTower.towerName + " 사거리"));   // 비활성이면 Find에 안 잡힘
+    }
+
+    [UnityTest]
+    public IEnumerator HUD_IsBuilt_AndBlocksClicksOnBars()
+    {
+        yield return null;
+        Assert.IsNotNull(GameHUD.Instance);
+        Assert.IsTrue(GameHUD.IsOverHUD(new Vector2(5f, Screen.height - 5f)));   // 위쪽 바
+        Assert.IsTrue(GameHUD.IsOverHUD(new Vector2(5f, 5f)));                   // 아래쪽 바
+        Assert.IsFalse(GameHUD.IsOverHUD(new Vector2(Screen.width / 2f, Screen.height / 2f)));
     }
 
     [UnityTest]

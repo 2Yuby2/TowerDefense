@@ -50,6 +50,7 @@ public class GameManager : MonoBehaviour
     {
         if (IsOver) return;
         Lives -= amount;
+        SoundManager.Play(Sfx.LifeLost);
         if (Lives <= 0)
         {
             Lives = 0;
@@ -66,12 +67,15 @@ public class GameManager : MonoBehaviour
     {
         if (IsOver) return;
         State = GameState.Win;
+        SoundManager.Play(Sfx.Win);
         Debug.Log("승리!");
     }
 
     public void Lose()
     {
+        if (IsOver) return;
         State = GameState.Lose;
+        SoundManager.Play(Sfx.Lose);
         Time.timeScale = 0f;   // 게임 멈춤
         Debug.Log("패배...");
     }

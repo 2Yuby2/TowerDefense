@@ -54,7 +54,16 @@ public class WaveSpawner : MonoBehaviour
         Wave wave = GameManager.Instance.stage.waves[CurrentWave];
         CurrentWave++;
         GameManager.Instance.SetPlaying();
+        SoundManager.Play(Sfx.WaveStart);
+        GameHUD.ShowMessage(HasBoss(wave) ? $"웨이브 {CurrentWave} - 보스 등장!" : $"웨이브 {CurrentWave} 시작!");
         StartCoroutine(RunWave(wave));
+    }
+
+    static bool HasBoss(Wave wave)
+    {
+        foreach (SpawnGroup g in wave.groups)
+            if (g.enemyPrefab != null && g.enemyPrefab.isBoss) return true;
+        return false;
     }
 
     IEnumerator RunWave(Wave wave)
